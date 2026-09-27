@@ -7,12 +7,17 @@ using System.Linq;
 
 namespace BroadenHorizons.Screens
 {
-    public class TechTreeScreen(BH game)
+    public class TechTreeScreen
     {
-        private readonly BH _game = game;
+        private readonly BH _game;
         private bool _initialized = false;
         public Vector2 TechScrollOffset = Vector2.Zero;
         private int hoveredTech = -1;
+
+        public TechTreeScreen(BH game)
+        {
+            _game = game;
+        }
 
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {

@@ -17,7 +17,7 @@ namespace BroadenHorizons.Screens
         private const float HeaderHeight = Constants.LIST_HEADER_HEIGHT;
         private readonly float[] colWidths = [200, 80, 150, 70, 80, 325, 70, 70];
         private readonly bool[] isCentered = [false, true, false, true, true, false, true, true];
-        private readonly string[] headers = {
+        private readonly string[] headers = [
             "Planet",
             "Size",
             "Status",
@@ -26,7 +26,7 @@ namespace BroadenHorizons.Screens
             "Production",
             "Pop",
             "Units"
-        };
+        ];
         private const float SPACING = 15f;
         private readonly int UnderlinePadding = 15;
 

@@ -37,7 +37,7 @@ namespace BroadenHorizons
         BuildingShip = 4 // Used for building ships
     }
 
-    public partial class BH : Game
+    public partial class BH : Game, ISimulationContext
     {
         internal GraphicsDeviceManager _graphics;
         internal SpriteBatch _spriteBatch;
@@ -62,8 +62,8 @@ namespace BroadenHorizons
         internal EndTurnManager _endTurnManager;
         internal EventManager _eventManager;
         internal Vector2 ScrollOffset = Vector2.Zero;
-        internal enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
-        internal enum SaveLoadMode { Load, Save }
+        public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
+        public enum SaveLoadMode { Load, Save }
         internal GameState CurrentState = GameState.MainMenu;
         internal GameState PrevState = GameState.MainMenu;
         internal SaveLoadMode CurrentSaveLoadMode = SaveLoadMode.Load;
@@ -83,6 +83,8 @@ namespace BroadenHorizons
         internal Vector2 mousePos;
         internal bool requireMouseRelease = false;
         internal string tooltipText = "";
+        public GameSession Session { get; private set; } = null!;
+        public void ResetForSimulation() { }
         internal List<Tech> Techs;
         internal PlanetScreen _planetScreen;
         internal GalaxyMapScreen _galaxyMapScreen;
@@ -132,7 +134,7 @@ namespace BroadenHorizons
             _bitmapFontBig = BitmapFont.FromFile(GraphicsDevice, "Content/fonts/fontbig.fnt");
 
             _pixel = new Texture2D(GraphicsDevice, 1, 1);
-            _pixel.SetData(new[] { Color.White });
+            _pixel.SetData([Color.White]);
 
             _logoTexture = Content.Load<Texture2D>("images/logoBH");
             Textures[1] = Content.Load<Texture2D>("images/Galaxy");
@@ -198,8 +200,8 @@ namespace BroadenHorizons
             UnitTypes = [.. GameData.UnitTypes];
             PlanetImprovements = [.. GameData.PlanetImprovements];
             Ships = [.. GameData.ShipTypes];
-            Techs = [.. GameData.Technologies];
             GameData.AssignTechPositions();
+            Techs = CloneTechnologies(GameData.Technologies);
 
             if (Planets == null || Planets.Length != Constants.NUM_PLANETS)
             {
@@ -254,6 +256,25 @@ namespace BroadenHorizons
             _shipManager = new ShipManager(TurnActions, Planets, Techs, _messageManager);
             _productionManager = new ProductionManager(Planets, HabitatTypes, UnitTypes, PlanetImprovements, _regionBonusManager, _unitManager, _shipManager, Techs);
             _techManager = new TechManager(Techs, Constants.STARTING_SCIENCE, _messageManager, HabitatTypes);
+        }
+
+        internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)
+        {
+            return technologies.Select(tech => new Tech
+            {
+                ID = tech.ID,
+                Name = tech.Name,
+                Description = tech.Description,
+                Cost = tech.Cost,
+                MinScience = tech.MinScience,
+                Prerequisites = [.. tech.Prerequisites],
+                IsResearched = false,
+                IsInProgress = false,
+                ResearchProgress = 0,
+                BonusUnlocks = [.. tech.BonusUnlocks],
+                GridPosition = tech.GridPosition,
+                UiPosition = tech.UiPosition
+            }).ToList();
         }
 
         private void InitializeData()

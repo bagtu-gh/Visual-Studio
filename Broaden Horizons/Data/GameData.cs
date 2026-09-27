@@ -36,8 +36,8 @@ namespace BroadenHorizons
             new TemperatureRange { Name = "Scorching", MinTemp = 66, MaxTemp = 100, PopulationModifier = 0.4f, TintColor = new Color(220, 50, 50) }
         ];
 
-        public static readonly int[] NeighborsData = new int[]
-        {
+        public static readonly int[] NeighborsData =
+        [
             1, 2, 3, 4, 5, 6,
             0, 2, 6, 7, 8, 18,
             0, 1, 3, 8, 9, 10,
@@ -75,7 +75,7 @@ namespace BroadenHorizons
             17, 33, 35, -1, -1, -1,
             17, 18, 34, 36, -1, -1,
             7, 18, 19, 35, -1, -1
-        };
+        ];
 
         public static readonly List<HabitatType> HabitatTypes =
         [

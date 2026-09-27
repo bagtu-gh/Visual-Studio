@@ -179,7 +179,7 @@ namespace BroadenHorizons
 
             var rects = GetTopBarRects(mode, turn, globalScience, planets, calcResourceTurn, planetIndex);
 
-            string[] resourceNames = { "Food", "Materials", "Science", "Energy" };
+            string[] resourceNames = ["Food", "Materials", "Science", "Energy"];
             foreach (var name in resourceNames)
             {
                 if (rects.TryGetValue(name, out Rectangle rect) && rect.Contains(mousePos))

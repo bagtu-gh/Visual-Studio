@@ -6,9 +6,9 @@ using MonoGame.Extended.BitmapFonts;
 
 namespace BroadenHorizons.Screens
 {
-    public class PreferencesScreen(BH game)
+    public class PreferencesScreen
     {
-        private readonly BH _game = game;
+        private readonly BH _game;
         private readonly int[] _planetOptions = [15, 20, 25, 30];
         private readonly string[] _eventOptions = ["On", "Off"];
         private const int TOP_MARGIN = 180;
@@ -17,6 +17,12 @@ namespace BroadenHorizons.Screens
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
         private const int BUTTON_VERT_DIST = 150;
+
+        public PreferencesScreen(BH game)
+        {
+            _game = game;
+        }
+
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
             _game.tooltipText = "";

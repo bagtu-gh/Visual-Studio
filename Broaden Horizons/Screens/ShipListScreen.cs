@@ -126,7 +126,7 @@ namespace BroadenHorizons.Screens
 
         private void DrawTableHeader(float x, float y)
         {
-            string[] headers = { "Ship", "Type", "Home Planet", "Status", "Location", "Destination", "ETA", "Cargo" };
+            string[] headers = ["Ship", "Type", "Home Planet", "Status", "Location", "Destination", "ETA", "Cargo"];
             float currentX = x;
             for (int i = 0; i < headers.Length; i++)
             {

@@ -259,7 +259,9 @@ namespace BroadenHorizons
             CurrentPlanet = state.CurrentPlanet;
             hasRecruitedThisTurn = state.hasRecruitedThisTurn ?? new bool[Constants.NUM_PLANETS];
 
-            Techs = state.Techs ?? GameData.Technologies.ToList();
+            var restoredTechs = (state.Techs ?? GameData.Technologies).ToList();
+            Techs.Clear();
+            Techs.AddRange(restoredTechs);
             _techManager.GlobalScience = state.GlobalScience;
             _techManager.CurrentResearch = state.CurrentResearch;
             _techManager.GlobalHabitatBonuses = state.GlobalHabitatBonuses ?? new List<HabitatBonus>();

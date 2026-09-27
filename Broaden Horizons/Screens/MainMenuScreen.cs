@@ -7,7 +7,7 @@ namespace BroadenHorizons.Screens
 {
     public class MainMenuScreen
     {
-        private BH _game;
+        private readonly BH _game;
 
         public MainMenuScreen(BH game)
         {
@@ -17,6 +17,13 @@ namespace BroadenHorizons.Screens
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
             _game.tooltipText = "";
+            if (!_game.WasKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.I))
+            {
+                var simulator = new AdvancedAISimulator(_game);
+                simulator.RunSimulation(100);
+                return;
+            }
+
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
                 int buttonYStart = Constants.SCREEN_HEIGHT - Constants.MENU_BUTTON_BOTTOM_MARGIN - Constants.MENU_BUTTON_HEIGHT;

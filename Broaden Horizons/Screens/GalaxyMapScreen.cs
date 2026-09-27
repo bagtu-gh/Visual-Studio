@@ -6,9 +6,14 @@ using MonoGame.Extended.BitmapFonts;
 
 namespace BroadenHorizons.Screens
 {
-    public class GalaxyMapScreen(BH game)
+    public class GalaxyMapScreen
     {
-        private BH _game = game;
+        private readonly BH _game;
+
+        public GalaxyMapScreen(BH game)
+        {
+            _game = game;
+        }
 
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {

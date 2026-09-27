@@ -10,9 +10,10 @@ namespace BroadenHorizons.Screens
 {
     public class PlanetScreen
     {
-        private BH _game;
+        private readonly BH _game;
         private bool showRegionNumber = true;
         private int SelectedUnitID = -1;
+        private int SelectedRegion = -1;
         private List<int> PossibleDestinations = [];
         private List<int> availableUnitIndices = [];
         private List<int> availableImprovementIndices = [];
@@ -56,6 +57,7 @@ namespace BroadenHorizons.Screens
                     _game.CurrentState = BH.GameState.GalaxyMap;
                     _game.CurrentPlanet = -1;
                     SelectedUnitID = -1;
+                    SelectedRegion = -1;
                     PossibleDestinations.Clear();
                     availableImprovementIndices.Clear();
                 }
@@ -188,9 +190,18 @@ namespace BroadenHorizons.Screens
                     //Region clicked
                     else
                     {
+                        int clickedReg = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
+                        if (clickedReg != -1 && _game.Planets[_game.CurrentPlanet].Habitat[clickedReg] >= 0)
+                        {
+                            SelectedRegion = clickedReg;
+                        }
+                        else
+                        {
+                            SelectedRegion = -1;
+                        }
+
                         if (SelectedUnitID != -1)
                         {
-                            int clickedReg = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
                             if (clickedReg != -1 && PossibleDestinations.Contains(clickedReg))
                             {
                                 int n = _game.CurrentPlanet;
@@ -364,39 +375,39 @@ namespace BroadenHorizons.Screens
                         }
                         else // Allow to populate or unpopulate regions
                         {
-                            int clickedReg = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
-                            if (clickedReg != -1 && _game.Planets[_game.CurrentPlanet].Habitat[clickedReg] >= 0)
+                            int regionToToggle = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
+                            if (regionToToggle != -1 && _game.Planets[_game.CurrentPlanet].Habitat[regionToToggle] >= 0)
                             {
                                 _game.tooltipText = "";
-                                if (_game.Planets[_game.CurrentPlanet].HabitatPopulated[clickedReg])
+                                if (_game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle])
                                 {
-                                    _game._messageManager.Show($"Do you want to stop production in region {clickedReg}?\nThis will free up {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded} colonists.", MessageType.Confirm, result =>
+                                    _game._messageManager.Show($"Do you want to stop production in region {regionToToggle}?\nThis will free up {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists.", MessageType.Confirm, result =>
                                     {
                                         if (result)
                                         {
-                                            _game.Planets[_game.CurrentPlanet].HabitatPopulated[clickedReg] = false;
-                                            //_game.messageManager.Show($"Region {clickedReg} has stopped production,\n{GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded} colonists are now available for other regions.", MessageType.Info);
+                                            _game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle] = false;
+                                            //_game.messageManager.Show($"Region {regionToToggle} has stopped production,\n{GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists are now available for other regions.", MessageType.Info);
                                         }
                                     }, "CONFIRMATION");
                                     _game.requireMouseRelease = true;
                                 }
                                 else
                                 {
-                                    if (Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], "Unassigned") >= GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded)
+                                    if (Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], "Unassigned") >= GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded)
                                     {
-                                        _game._messageManager.Show($"Do you want to start production in region {clickedReg}?\nThis will assign {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded} colonists to this region.", MessageType.Confirm, result =>
+                                        _game._messageManager.Show($"Do you want to start production in region {regionToToggle}?\nThis will assign {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists to this region.", MessageType.Confirm, result =>
                                         {
                                             if (result)
                                             {
-                                                _game.Planets[_game.CurrentPlanet].HabitatPopulated[clickedReg] = true;
-                                                //_game.messageManager.Show($"Region {clickedReg} has started production with {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded} colonists.", MessageType.Info);
+                                                _game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle] = true;
+                                                //_game.messageManager.Show($"Region {regionToToggle} has started production with {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists.", MessageType.Info);
                                             }
                                         }, "CONFIRMATION");
                                         _game.requireMouseRelease = true;
                                     }
                                     else
                                     {
-                                        _game._messageManager.Show($"Not enough free colonists to populate this region,\nit requires {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[clickedReg]].PopNeeded} colonists but only {Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], "Unassigned")} are available.", MessageType.Info, null, "WARNING");
+                                        _game._messageManager.Show($"Not enough free colonists to populate this region,\nit requires {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists but only {Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], "Unassigned")} are available.", MessageType.Info, null, "WARNING");
                                         _game.requireMouseRelease = true;
                                     }
                                 }
@@ -468,7 +479,12 @@ namespace BroadenHorizons.Screens
 
                     Color lineColor = Color.White;
 
-                    if (PossibleDestinations.Contains(i))
+                    if (i == SelectedRegion)
+                    {
+                        lineColor = new Color(255, 215, 0); // bright gold
+                        UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, center, Constants.HEX_SIZE / 2f + 4f, new Color(255, 215, 0, 220));
+                    }
+                    else if (PossibleDestinations.Contains(i))
                     {
                         lineColor = Color.Red;
                     }
@@ -505,7 +521,11 @@ namespace BroadenHorizons.Screens
                     if (showRegionNumber)
                     {
                         Color txtRegColor;
-                        if (hab >= 0)
+                        if (i == SelectedRegion)
+                        {
+                            txtRegColor = Color.Gold;
+                        }
+                        else if (hab >= 0)
                             if (_game.Planets[_game.CurrentPlanet].HabitatPopulated[i])
                             {
                                 txtRegColor = Color.Yellow;
