@@ -53,7 +53,17 @@ namespace BroadenHorizons.Screens
                     return;
                 }
 
-                _game.LoadGameFromSlot(slotIndex, gameTime);
+                if (_game.PrevState != BH.GameState.MainMenu)
+                {
+                    _game._messageManager.Show($"Load slot {slotIndex + 1}? Unsaved progress will be lost.", MessageType.Confirm, result =>
+                    {
+                        if (result) _game.LoadGameFromSlot(slotIndex, gameTime);
+                    }, "CONFIRMATION", true);
+                }
+                else
+                {
+                    _game.LoadGameFromSlot(slotIndex, gameTime);
+                }
             }
             else
             {
@@ -86,7 +96,7 @@ namespace BroadenHorizons.Screens
             _game._spriteBatch.DrawString(_game._bitmapFontBig, header, new Vector2(80, 50), Color.Black);
             _game._spriteBatch.DrawString(_game._bitmapFont, instructions, new Vector2(80, 120), Color.Black);
 
-            var slotInfos = _game.GetSaveSlotInfos();
+            var slotInfos = _game.GetSaveSlotInfosCached();
             for (int i = 0; i < slotInfos.Count; i++)
             {
                 DrawSaveSlot(i, slotInfos[i]);
@@ -101,12 +111,6 @@ namespace BroadenHorizons.Screens
                 "Back",
                 cancelColor,
                 _game._bitmapFont);
-
-            Vector2 cancelTextSize = _game._bitmapFont.MeasureString("Back");
-            Vector2 cancelTextPos = new Vector2(
-                cancelButton.X + (cancelButton.Width - cancelTextSize.X) / 2,
-                cancelButton.Y + (cancelButton.Height - cancelTextSize.Y) / 2);
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Back", cancelTextPos, Color.White);
 
             string footer = "Press Esc to return.";
             Vector2 footerSize = _game._bitmapFont.MeasureString(footer);

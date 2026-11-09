@@ -4,7 +4,9 @@ namespace BroadenHorizons
     {
         public int Turn { get; set; } = 1;
         public int NextId { get; set; }
-        public int CurrentPlanet { get; set; }
+        public int CurrentPlanet { get; set; } = -1;
         public bool[] RecruitedThisTurn { get; set; } = [];
+        public int AllocateId() => NextId++;
+        public void AdvanceTurn() => Turn++;
     }
 }

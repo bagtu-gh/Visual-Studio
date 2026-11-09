@@ -21,7 +21,7 @@ namespace BroadenHorizons
         public int Food { get; set; } = 0;
         public int Mat { get; set; } = 0;
         public int Energy { get; set; } = 0;
-        public int TextureId { get; set; } = Constants.DEFAULT_PLANET_TEXTURE;
+        public TextureId TextureId { get; set; } = Constants.DEFAULT_PLANET_TEXTURE;
         public Color TintColor { get; set; }
     }
 
@@ -54,7 +54,7 @@ namespace BroadenHorizons
         public int FirstProb { get; set; }
         public int SecProb { get; set; }
         public int ThirdProb { get; set; }
-        public int TextureId { get; set; }
+        public TextureId TextureId { get; set; }
     }
 
     public enum HabitatTypeEnum
@@ -80,10 +80,17 @@ namespace BroadenHorizons
         public int EnergyProd { get; set; }
         public HabitatTypeEnum AllowedHabitat { get; set; }
         public UnitTypeEnum AllowedUnit { get; set; }
-        public int TextureId { get; set; }
+        public TextureId TextureId { get; set; }
         public int TurnsToBuild { get; set; }
         public int MatCost { get; set; }
         public int RequiredTech { get; set; } = -1;
+    }
+
+    /// <summary>One explanatory line of a production breakdown, tagged with the resource it belongs to.</summary>
+    public class BreakdownLine
+    {
+        public ResourceType Resource { get; init; }
+        public string Text { get; init; }
     }
 
     public class ProductionBreakdown
@@ -92,6 +99,19 @@ namespace BroadenHorizons
         public int Materials;
         public int Science;
         public int Energy;
-        public List<string> BreakdownText = [];
+        public List<BreakdownLine> Lines = [];
+
+        public void AddLine(ResourceType resource, string text)
+        {
+            Lines.Add(new BreakdownLine { Resource = resource, Text = text });
+        }
+    }
+
+    public enum ResourceType
+    {
+        Food,
+        Materials,
+        Science,
+        Energy
     }
 }

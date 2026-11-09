@@ -15,12 +15,12 @@ namespace BroadenHorizons
     {
         private readonly BitmapFont _font;
         private readonly Texture2D _pixel;
-        private readonly Dictionary<int, Texture2D> _textures;
+        private readonly Dictionary<TextureId, Texture2D> _textures;
 
-        private const int TEX_FOOD = 6;
-        private const int TEX_MAT = 7;
-        private const int TEX_SCI = 8;
-        private const int TEX_ENE = 9;
+        private const TextureId TEX_FOOD = TextureId.Food;
+        private const TextureId TEX_MAT = TextureId.Materials;
+        private const TextureId TEX_SCI = TextureId.Science;
+        private const TextureId TEX_ENE = TextureId.Energy;
 
         public enum TopBarMode
         {
@@ -28,7 +28,37 @@ namespace BroadenHorizons
             Planet
         }
 
-        public TopBarRenderer(BitmapFont font, Dictionary<int, Texture2D> textures, Texture2D pixel)
+        private static readonly (TextureId texId, ResourceType type)[] ResourceIcons =
+        [
+            (TEX_FOOD, ResourceType.Food),
+            (TEX_MAT, ResourceType.Materials),
+            (TEX_SCI, ResourceType.Science),
+            (TEX_ENE, ResourceType.Energy)
+        ];
+
+        // Amount stored on a planet (science is a global pool, not stored per planet)
+        private static int GetStoredAmount(ResourceType type, Planet planet) => type switch
+        {
+            ResourceType.Food => planet.Food,
+            ResourceType.Materials => planet.Mat,
+            ResourceType.Energy => planet.Energy,
+            _ => 0
+        };
+
+        private static int GetDisplayedValue(TopBarMode mode, ResourceType type, int globalScience,
+            IReadOnlyList<Planet> planets, int planetIndex)
+        {
+            if (type == ResourceType.Science)
+                return globalScience;
+
+            if (mode == TopBarMode.Global)
+                return planets.Where(p => p.Status == PlanetStatus.Owned).Sum(p => GetStoredAmount(type, p));
+
+            if (planetIndex < 0 || planetIndex >= planets.Count) throw new ArgumentException("Invalid planet index for Planet mode");
+            return GetStoredAmount(type, planets[planetIndex]);
+        }
+
+        public TopBarRenderer(BitmapFont font, Dictionary<TextureId, Texture2D> textures, Texture2D pixel)
         {
             _font = font;
             _textures = textures;
@@ -44,7 +74,7 @@ namespace BroadenHorizons
             int turn,
             int globalScience,
             IReadOnlyList<Planet> planets,
-            Func<int, string, string> calcResourceTurn,
+            Func<int, ResourceType, int> calcResourceTurn,
             int planetIndex = -1,
             Color? background = null)
         {
@@ -64,15 +94,7 @@ namespace BroadenHorizons
             float currentX = startX;
 
             // Resources
-            var resources = new (int texId, string name)[]
-            {
-                (TEX_FOOD, "Food"),
-                (TEX_MAT, "Materials"),
-                (TEX_SCI, "Science"),
-                (TEX_ENE, "Energy")
-            };
-
-            foreach (var (texId, name) in resources)
+            foreach (var (texId, resourceType) in ResourceIcons)
             {
                 var tex = _textures[texId];
                 float scale = (Constants.TOP_BAR_HEIGHT - 10f) / tex.Height;
@@ -81,44 +103,10 @@ namespace BroadenHorizons
                 // Draw icon
                 sb.Draw(tex, new Vector2(currentX, 5f), null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
 
-                // Compute value and delta based on mode
-                int value = 0;
-                string delta;
-                if (mode == TopBarMode.Global)
-                {
-                    if (name == "Science")
-                    {
-                        value = globalScience;
-                    }
-                    else
-                    {
-                        value = planets.Where(p => p.Status == PlanetStatus.Owned)
-                                       .Sum(p => name switch
-                                       {
-                                           "Food" => p.Food,
-                                           "Materials" => p.Mat,
-                                           "Energy" => p.Energy,
-                                           _ => 0
-                                       });
-                    }
-                    delta = calcResourceTurn(-1, name);
-                }
-                else // Planet mode
-                {
-                    if (planetIndex < 0 || planetIndex >= planets.Count) throw new ArgumentException("Invalid planet index for Planet mode");
-                    var currentPlanet = planets[planetIndex];
-                    value = name switch
-                    {
-                        "Food" => currentPlanet.Food,
-                        "Materials" => currentPlanet.Mat,
-                        "Science" => globalScience,
-                        "Energy" => currentPlanet.Energy,
-                        _ => 0
-                    };
-                    delta = calcResourceTurn(planetIndex, name);
-                }
+                int value = GetDisplayedValue(mode, resourceType, globalScience, planets, planetIndex);
+                int delta = calcResourceTurn(mode == TopBarMode.Global ? -1 : planetIndex, resourceType);
 
-                string labelText = $"{value} ({delta})";
+                string labelText = $"{value} ({Functions.GetSignedValue(delta)})";
                 float labelSize = _font.MeasureString(labelText).Width;
 
                 // Draw text to the right of the icon
@@ -134,14 +122,14 @@ namespace BroadenHorizons
                 var currentPlanet = planets[planetIndex];
                 // Prepare and draw the temperature text
                 var dataList = Functions.GetTemperatureRangeData(currentPlanet.Temperature);
-                string tempText = $"TEMP: {currentPlanet.Temperature} ({dataList["Name"]})";
+                string tempText = $"TEMP: {currentPlanet.Temperature} ({dataList.Name})";
                 float tempTextWidth = _font.MeasureString(tempText).Width;
                 float tempX = Constants.SCREEN_WIDTH - Constants.PLANET_TOP_BAR_TEXT_DIST - tempTextWidth;
                 float tempY = (Constants.TOP_BAR_HEIGHT - _font.MeasureString(tempText).Height) / 2f;
                 sb.DrawString(_font, tempText, new Vector2(tempX, tempY), Color.White);
 
                 // Prepare and draw the population text
-                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, "Assigned")}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, int.Parse(calcResourceTurn(planetIndex, "Food")))})";
+                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, PopulationAllocationType.Assigned)}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food))})";
                 float popTextWidth = _font.MeasureString(popText).Width;
                 float popX = tempX - Constants.PLANET_TOP_BAR_TEXT_DIST - popTextWidth;
                 float popY = tempY;
@@ -166,9 +154,9 @@ namespace BroadenHorizons
             int turn,
             int globalScience,
             IReadOnlyList<Planet> planets,
-            Func<int, string, string> calcResourceTurn,
-            Func<int, string, string> getProductionTooltip,
-            Func<string, string> buildGlobalProductionTooltip,
+            Func<int, ResourceType, int> calcResourceTurn,
+            Func<int, ResourceType, string> getProductionTooltip,
+            Func<ResourceType, string> buildGlobalProductionTooltip,
             Func<int, string> getPopulationTooltip,
             int planetIndex,
             out string tooltipText,
@@ -177,22 +165,21 @@ namespace BroadenHorizons
             tooltipText = "";
             tooltipPos = Vector2.Zero;
 
-            var rects = GetTopBarRects(mode, turn, globalScience, planets, calcResourceTurn, planetIndex);
+            var (rects, populationRect) = GetTopBarRects(mode, turn, globalScience, planets, calcResourceTurn, planetIndex);
 
-            string[] resourceNames = ["Food", "Materials", "Science", "Energy"];
-            foreach (var name in resourceNames)
+            foreach (var (_, resourceType) in ResourceIcons)
             {
-                if (rects.TryGetValue(name, out Rectangle rect) && rect.Contains(mousePos))
+                if (rects.TryGetValue(resourceType, out Rectangle rect) && rect.Contains(mousePos))
                 {
                     if (mode == TopBarMode.Global)
                     {
-                        tooltipText = buildGlobalProductionTooltip(name);
+                        tooltipText = buildGlobalProductionTooltip(resourceType);
                     }
                     else // Planet
                     {
                         if (planetIndex >= 0 && planetIndex < planets.Count)
                         {
-                            tooltipText = getProductionTooltip(planetIndex, name);
+                            tooltipText = getProductionTooltip(planetIndex, resourceType);
                         }
                     }
                     tooltipPos = mousePos + new Vector2(20, 20);
@@ -200,7 +187,7 @@ namespace BroadenHorizons
                 }
             }
 
-            if (mode == TopBarMode.Planet && rects.TryGetValue("Population", out Rectangle popRect) && popRect.Contains(mousePos))
+            if (mode == TopBarMode.Planet && populationRect.HasValue && populationRect.Value.Contains(mousePos))
             {
                 if (planetIndex >= 0 && planetIndex < planets.Count && getPopulationTooltip != null)
                 {
@@ -216,15 +203,16 @@ namespace BroadenHorizons
         /// <summary>
         /// Unified method to get rectangles for top bar resources.
         /// </summary>
-        private Dictionary<string, Rectangle> GetTopBarRects(
+        private (Dictionary<ResourceType, Rectangle> resources, Rectangle? population) GetTopBarRects(
             TopBarMode mode,
             int turn,
             int globalScience,
             IReadOnlyList<Planet> planets,
-            Func<int, string, string> calcResourceTurn,
+            Func<int, ResourceType, int> calcResourceTurn,
             int planetIndex)
         {
-            var rects = new Dictionary<string, Rectangle>();
+            var rects = new Dictionary<ResourceType, Rectangle>();
+            Rectangle? populationRect = null;
 
             // top text vertical alignment
             float textTopPad = (Constants.TOP_BAR_HEIGHT - _font.MeasureString("A").Height) / 2f;
@@ -238,62 +226,20 @@ namespace BroadenHorizons
             float currentX = startX;
 
             // resources in the exact order required
-            var resources = new (int texId, string name)[]
-            {
-                (TEX_FOOD, "Food"),
-                (TEX_MAT, "Materials"),
-                (TEX_SCI, "Science"),
-                (TEX_ENE, "Energy")
-            };
-
-            foreach (var (texId, name) in resources)
+            foreach (var (texId, resourceType) in ResourceIcons)
             {
                 var tex = _textures[texId];
                 float scale = (Constants.TOP_BAR_HEIGHT - 10f) / tex.Height;
                 float iconWidth = tex.Width * scale;
 
-                // Compute value and delta based on mode
-                int value = 0;
-                string delta;
-                if (mode == TopBarMode.Global)
-                {
-                    if (name == "Science")
-                    {
-                        value = globalScience;
-                    }
-                    else
-                    {
-                        value = planets.Where(p => p.Status == PlanetStatus.Owned)
-                                       .Sum(p => name switch
-                                       {
-                                           "Food" => p.Food,
-                                           "Materials" => p.Mat,
-                                           "Energy" => p.Energy,
-                                           _ => 0
-                                       });
-                    }
-                    delta = calcResourceTurn(-1, name);
-                }
-                else // Planet mode
-                {
-                    if (planetIndex < 0 || planetIndex >= planets.Count) throw new ArgumentException("Invalid planet index for Planet mode");
-                    var currentPlanet = planets[planetIndex];
-                    value = name switch
-                    {
-                        "Food" => currentPlanet.Food,
-                        "Materials" => currentPlanet.Mat,
-                        "Science" => globalScience,
-                        "Energy" => currentPlanet.Energy,
-                        _ => 0
-                    };
-                    delta = calcResourceTurn(planetIndex, name);
-                }
+                int value = GetDisplayedValue(mode, resourceType, globalScience, planets, planetIndex);
+                int delta = calcResourceTurn(mode == TopBarMode.Global ? -1 : planetIndex, resourceType);
 
-                string labelText = $"{value} ({delta})";
+                string labelText = $"{value} ({Functions.GetSignedValue(delta)})";
                 float labelSize = _font.MeasureString(labelText).Width;
 
                 int rectW = (int)(iconWidth + Constants.PLANET_TOP_BAR_IMGTEXT_PAD + labelSize);
-                rects[name] = new Rectangle((int)currentX, 0, rectW, Constants.TOP_BAR_HEIGHT);
+                rects[resourceType] = new Rectangle((int)currentX, 0, rectW, Constants.TOP_BAR_HEIGHT);
 
                 currentX += iconWidth + Constants.PLANET_TOP_BAR_IMGTEXT_PAD + labelSize + Constants.PLANET_TOP_BAR_IMGTEXT_PAD;
             }
@@ -304,8 +250,8 @@ namespace BroadenHorizons
                 var dataList = Functions.GetTemperatureRangeData(currentPlanet.Temperature);
 
                 string sizeText = $"SIZE: {currentPlanet.Dimens}";
-                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, "Assigned")}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, int.Parse(calcResourceTurn(planetIndex, "Food")))})";
-                string tempText = $"TEMP: {currentPlanet.Temperature} ({dataList["Name"]})";
+                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, PopulationAllocationType.Assigned)}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food))})";
+                string tempText = $"TEMP: {currentPlanet.Temperature} ({dataList.Name})";
                 float sizeTextWidth = _font.MeasureString(sizeText).Width;
                 float sizeX = Constants.SCREEN_WIDTH - Constants.PLANET_TOP_BAR_TEXT_DIST - sizeTextWidth;
                 float tempTextWidth = _font.MeasureString(tempText).Width;
@@ -313,10 +259,10 @@ namespace BroadenHorizons
                 float popTextWidth = _font.MeasureString(popText).Width;
                 float popX = tempX - Constants.PLANET_TOP_BAR_TEXT_DIST - popTextWidth;
 
-                rects["Population"] = new Rectangle((int)popX, 0, (int)popTextWidth, Constants.TOP_BAR_HEIGHT);
+                populationRect = new Rectangle((int)popX, 0, (int)popTextWidth, Constants.TOP_BAR_HEIGHT);
             }
 
-            return rects;
+            return (rects, populationRect);
         }
     }
 }

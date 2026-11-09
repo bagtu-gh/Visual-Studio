@@ -27,6 +27,10 @@ namespace BroadenHorizons
             "Casablanca", "Azores", "Chrome", "Orkney World", "Mills", "Limball", "Bazal", "Bonzi", "Zippi", "Yoggoth", "Krypton"
         ];
 
+        /// <summary>The ideal temperature band terraformers push planets toward.</summary>
+        public static TemperatureRange TemperateRange =>
+            TemperatureRanges.First(r => r.Name == "Temperate");
+
         public static readonly List<TemperatureRange> TemperatureRanges =
         [
             new TemperatureRange { Name = "Frigid", MinTemp = -50, MaxTemp = -21, PopulationModifier = 0.3f, TintColor = new Color(100, 180, 255) },
@@ -79,118 +83,157 @@ namespace BroadenHorizons
 
         public static readonly List<HabitatType> HabitatTypes =
         [
-            new HabitatType { Name = "City", Type = HabitatTypeEnum.City, FoodProd = 3, MatProd = 3, SciProd = 1, EnergyProd = 1, PopNeeded = 50, FirstProb = 0, SecProb = 0, ThirdProb = 0, TextureId = 10 },
-            new HabitatType { Name = "Forest", Type = HabitatTypeEnum.Forest, FoodProd = 2, MatProd = 3, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 15, SecProb = 12, ThirdProb = 8, TextureId = 11 },
-            new HabitatType { Name = "Ocean", Type = HabitatTypeEnum.Ocean, FoodProd = 3, MatProd = 0, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 30, SecProb = 24, ThirdProb = 16, TextureId = 12 },
-            new HabitatType { Name = "Mountains", Type = HabitatTypeEnum.Mountains, FoodProd = 1, MatProd = 3, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 45, SecProb = 36, ThirdProb = 24, TextureId = 13 },
-            new HabitatType { Name = "Prairie", Type = HabitatTypeEnum.Prairie, FoodProd = 3, MatProd = 1, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 60, SecProb = 48, ThirdProb = 32, TextureId = 14 },
-            new HabitatType { Name = "Valley", Type = HabitatTypeEnum.Valley, FoodProd = 3, MatProd = 2, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 72, SecProb = 60, ThirdProb = 40, TextureId = 15 },
-            new HabitatType { Name = "Desert", Type = HabitatTypeEnum.Desert, FoodProd = 1, MatProd = 2, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 84, SecProb = 70, ThirdProb = 55, TextureId = 16 },
-            new HabitatType { Name = "Ruins", Type = HabitatTypeEnum.Ruins, FoodProd = 1, MatProd = 1, SciProd = 3, EnergyProd = 0, PopNeeded = 25, FirstProb = 92, SecProb = 84, ThirdProb = 70, TextureId = 17 },
-            new HabitatType { Name = "Volcano", Type = HabitatTypeEnum.Volcano, FoodProd = 1, MatProd = 3, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 96, SecProb = 92, ThirdProb = 85, TextureId = 18 },
-            new HabitatType { Name = "Arctic", Type = HabitatTypeEnum.Arctic, FoodProd = 1, MatProd = 1, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 100, SecProb = 100, ThirdProb = 100, TextureId = 19 }
+            new HabitatType { Name = "City", Type = HabitatTypeEnum.City, FoodProd = 3, MatProd = 3, SciProd = 1, EnergyProd = 1, PopNeeded = 50, FirstProb = 0, SecProb = 0, ThirdProb = 0, TextureId = TextureId.City },
+            new HabitatType { Name = "Forest", Type = HabitatTypeEnum.Forest, FoodProd = 2, MatProd = 3, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 15, SecProb = 12, ThirdProb = 8, TextureId = TextureId.Forest },
+            new HabitatType { Name = "Ocean", Type = HabitatTypeEnum.Ocean, FoodProd = 3, MatProd = 0, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 30, SecProb = 24, ThirdProb = 16, TextureId = TextureId.Ocean },
+            new HabitatType { Name = "Mountains", Type = HabitatTypeEnum.Mountains, FoodProd = 1, MatProd = 3, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 45, SecProb = 36, ThirdProb = 24, TextureId = TextureId.Mountains },
+            new HabitatType { Name = "Prairie", Type = HabitatTypeEnum.Prairie, FoodProd = 3, MatProd = 1, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 60, SecProb = 48, ThirdProb = 32, TextureId = TextureId.Prairie },
+            new HabitatType { Name = "Valley", Type = HabitatTypeEnum.Valley, FoodProd = 3, MatProd = 2, SciProd = 1, EnergyProd = 0, PopNeeded = 25, FirstProb = 72, SecProb = 60, ThirdProb = 40, TextureId = TextureId.Valley },
+            new HabitatType { Name = "Desert", Type = HabitatTypeEnum.Desert, FoodProd = 1, MatProd = 2, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 84, SecProb = 70, ThirdProb = 55, TextureId = TextureId.Desert },
+            new HabitatType { Name = "Ruins", Type = HabitatTypeEnum.Ruins, FoodProd = 1, MatProd = 1, SciProd = 3, EnergyProd = 0, PopNeeded = 25, FirstProb = 92, SecProb = 84, ThirdProb = 70, TextureId = TextureId.Ruins },
+            new HabitatType { Name = "Volcano", Type = HabitatTypeEnum.Volcano, FoodProd = 1, MatProd = 3, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 96, SecProb = 92, ThirdProb = 85, TextureId = TextureId.Volcano },
+            new HabitatType { Name = "Arctic", Type = HabitatTypeEnum.Arctic, FoodProd = 1, MatProd = 1, SciProd = 2, EnergyProd = 0, PopNeeded = 25, FirstProb = 100, SecProb = 100, ThirdProb = 100, TextureId = TextureId.Arctic }
         ];
 
         public static readonly List<UnitType> UnitTypes =
         [
-            new UnitType { Name = "Explorers", Type = UnitTypeEnum.Explorers, FoodCost = 12, MatCost = 2, PopCost = 25, FoodMaint = 1, MatMaint = 0, TextureId = 30, RecruitTurns = 2, RequiredTech = 0 },
-            new UnitType { Name = "Farmers", Type = UnitTypeEnum.Farmers, FoodCost = 15, MatCost = 2, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 2, ExtraMatProd = 0, ExtraSciProd = 0, TextureId = 31, RecruitTurns = 2, RequiredTech = 13 },
-            new UnitType { Name = "Miners", Type = UnitTypeEnum.Miners, FoodCost = 18, MatCost = 3, PopCost = 50, FoodMaint = 2, MatMaint = 1, ExtraFoodProd = 0, ExtraMatProd = 2, ExtraSciProd = 0, TextureId = 32, RecruitTurns = 2, RequiredTech = 1 },
-            new UnitType { Name = "Scientists", Type = UnitTypeEnum.Scientists, FoodCost = 15, MatCost = 0, PopCost = 50, FoodMaint = 2, MatMaint = 0, ExtraFoodProd = 0, ExtraMatProd = 0, ExtraSciProd = 2, TextureId = 33, RecruitTurns = 2, RequiredTech = 2 },
-            new UnitType { Name = "Builders", Type = UnitTypeEnum.Builders, FoodCost = 20, MatCost = 5, PopCost = 50, FoodMaint = 2, MatMaint = 1, TextureId = 34, RecruitTurns = 3, RequiredTech = 3 },
-            new UnitType { Name = "Harvesters", Type = UnitTypeEnum.Harvesters, FoodCost = 12, MatCost = 2, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 0, ExtraMatProd = 2, ExtraSciProd = 0, TextureId = 35, RecruitTurns = 2, RequiredTech = 13 },
-            new UnitType { Name = "Fishermen", Type = UnitTypeEnum.Fishermen, FoodCost = 12, MatCost = 0, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 2, ExtraMatProd = 0, ExtraSciProd = 0, TextureId = 36, RecruitTurns = 2, RequiredTech = 14 }
+            new UnitType { Name = "Explorers", Type = UnitTypeEnum.Explorers, FoodCost = 12, MatCost = 2, PopCost = 25, FoodMaint = 1, MatMaint = 0, TextureId = TextureId.Explorer, RecruitTurns = 2, RequiredTech = 0 },
+            new UnitType { Name = "Farmers", Type = UnitTypeEnum.Farmers, FoodCost = 15, MatCost = 2, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 2, ExtraMatProd = 0, ExtraSciProd = 0, TextureId = TextureId.Farmer, RecruitTurns = 2, RequiredTech = 13 },
+            new UnitType { Name = "Miners", Type = UnitTypeEnum.Miners, FoodCost = 18, MatCost = 3, PopCost = 50, FoodMaint = 2, MatMaint = 1, ExtraFoodProd = 0, ExtraMatProd = 2, ExtraSciProd = 0, TextureId = TextureId.Miner, RecruitTurns = 2, RequiredTech = 1 },
+            new UnitType { Name = "Scientists", Type = UnitTypeEnum.Scientists, FoodCost = 15, MatCost = 0, PopCost = 50, FoodMaint = 2, MatMaint = 0, ExtraFoodProd = 0, ExtraMatProd = 0, ExtraSciProd = 2, TextureId = TextureId.Scientist, RecruitTurns = 2, RequiredTech = 2 },
+            new UnitType { Name = "Builders", Type = UnitTypeEnum.Builders, FoodCost = 20, MatCost = 5, PopCost = 50, FoodMaint = 2, MatMaint = 1, TextureId = TextureId.Builder, RecruitTurns = 3, RequiredTech = 3 },
+            new UnitType { Name = "Harvesters", Type = UnitTypeEnum.Harvesters, FoodCost = 12, MatCost = 2, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 0, ExtraMatProd = 2, ExtraSciProd = 0, TextureId = TextureId.Harvester, RecruitTurns = 2, RequiredTech = 13 },
+            new UnitType { Name = "Fishermen", Type = UnitTypeEnum.Fishermen, FoodCost = 12, MatCost = 0, PopCost = 50, FoodMaint = 3, MatMaint = 0, ExtraFoodProd = 2, ExtraMatProd = 0, ExtraSciProd = 0, TextureId = TextureId.Fisher, RecruitTurns = 2, RequiredTech = 14 }
         ];
+
+        public static readonly IReadOnlyDictionary<UnitTypeEnum, UnitType> UnitTypesByType =
+            UnitTypes.ToDictionary(unitType => unitType.Type);
 
         public static readonly List<PlanetImprovement> PlanetImprovements =
         [
-            new PlanetImprovement { Name = "Urban Development", FoodProd = 0, MatProd = 1, SciProd = 1, EnergyProd = 1, AllowedHabitat = HabitatTypeEnum.City, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 0 },
-            new PlanetImprovement { Name = "Woodcutter Camp", FoodProd = -1, MatProd = 2, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Forest, AllowedUnit = UnitTypeEnum.Harvesters, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
-            new PlanetImprovement { Name = "Hunting Camp", FoodProd = 3, MatProd = -1, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Forest, AllowedUnit = UnitTypeEnum.Harvesters, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
-            new PlanetImprovement { Name = "Aquaculture Farm", FoodProd = 3, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Ocean, AllowedUnit = UnitTypeEnum.Fishermen, TextureId = 11, TurnsToBuild = 3, MatCost = 35, RequiredTech = 14 },
-            new PlanetImprovement { Name = "Mines", FoodProd = 0, MatProd = 2, SciProd = 0, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Mountains, AllowedUnit = UnitTypeEnum.Miners, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 1 },
-            new PlanetImprovement { Name = "Crop Intensification", FoodProd = 2, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Prairie, AllowedUnit = UnitTypeEnum.Farmers, TextureId = 11, TurnsToBuild = 3, MatCost = 35, RequiredTech = 13 },
-            new PlanetImprovement { Name = "Irrigation Systems", FoodProd = 2, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Valley, AllowedUnit = UnitTypeEnum.Farmers, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
-            new PlanetImprovement { Name = "Science Research Stations", FoodProd = 0, MatProd = 0, SciProd = 2, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Desert, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 3, MatCost = 30, RequiredTech = 2 },
-            new PlanetImprovement { Name = "Historical Research", FoodProd = 0, MatProd = 0, SciProd = 3, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Ruins, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 3, MatCost = 40, RequiredTech = 2 },
-            new PlanetImprovement { Name = "Geothermal Mining", FoodProd = 0, MatProd = 3, SciProd = 0, EnergyProd = -2, AllowedHabitat = HabitatTypeEnum.Volcano, AllowedUnit = UnitTypeEnum.Miners, TextureId = 11, TurnsToBuild = 3, MatCost = 40, RequiredTech = 5 },
-            new PlanetImprovement { Name = "Cryo-Science Research Lab", FoodProd = 0, MatProd = 0, SciProd = 3, EnergyProd = -2, AllowedHabitat = HabitatTypeEnum.Arctic, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 3, MatCost = 40, RequiredTech = 6 },
-            new PlanetImprovement { Name = "Wind Farm", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 3, AllowedHabitat = HabitatTypeEnum.Mountains, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 4, MatCost = 40, RequiredTech = 4 },
-            new PlanetImprovement { Name = "Hydroelectric Dam", FoodProd = 1, MatProd = 0, SciProd = 0, EnergyProd = 2, AllowedHabitat = HabitatTypeEnum.Valley, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 4, MatCost = 40, RequiredTech = 4 },
-            new PlanetImprovement { Name = "Solar Power Plant", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 4, AllowedHabitat = HabitatTypeEnum.Desert, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 4, MatCost = 50, RequiredTech = 4 },
-            new PlanetImprovement { Name = "Geothermal Power Plant", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 5, AllowedHabitat = HabitatTypeEnum.Volcano, AllowedUnit = UnitTypeEnum.Scientists, TextureId = 11, TurnsToBuild = 5, MatCost = 60, RequiredTech = 8 }
+            new PlanetImprovement { Name = "Urban Development", FoodProd = 0, MatProd = 1, SciProd = 1, EnergyProd = 1, AllowedHabitat = HabitatTypeEnum.City, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 0 },
+            new PlanetImprovement { Name = "Woodcutter Camp", FoodProd = -1, MatProd = 2, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Forest, AllowedUnit = UnitTypeEnum.Harvesters, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
+            new PlanetImprovement { Name = "Hunting Camp", FoodProd = 3, MatProd = -1, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Forest, AllowedUnit = UnitTypeEnum.Harvesters, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
+            new PlanetImprovement { Name = "Aquaculture Farm", FoodProd = 3, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Ocean, AllowedUnit = UnitTypeEnum.Fishermen, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 35, RequiredTech = 14 },
+            new PlanetImprovement { Name = "Mines", FoodProd = 0, MatProd = 2, SciProd = 0, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Mountains, AllowedUnit = UnitTypeEnum.Miners, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 1 },
+            new PlanetImprovement { Name = "Crop Intensification", FoodProd = 2, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Prairie, AllowedUnit = UnitTypeEnum.Farmers, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 35, RequiredTech = 13 },
+            new PlanetImprovement { Name = "Irrigation Systems", FoodProd = 2, MatProd = 0, SciProd = 0, EnergyProd = 0, AllowedHabitat = HabitatTypeEnum.Valley, AllowedUnit = UnitTypeEnum.Farmers, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 3 },
+            new PlanetImprovement { Name = "Science Research Stations", FoodProd = 0, MatProd = 0, SciProd = 2, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Desert, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 30, RequiredTech = 2 },
+            new PlanetImprovement { Name = "Historical Research", FoodProd = 0, MatProd = 0, SciProd = 3, EnergyProd = -1, AllowedHabitat = HabitatTypeEnum.Ruins, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 40, RequiredTech = 2 },
+            new PlanetImprovement { Name = "Geothermal Mining", FoodProd = 0, MatProd = 3, SciProd = 0, EnergyProd = -2, AllowedHabitat = HabitatTypeEnum.Volcano, AllowedUnit = UnitTypeEnum.Miners, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 40, RequiredTech = 5 },
+            new PlanetImprovement { Name = "Cryo-Science Research Lab", FoodProd = 0, MatProd = 0, SciProd = 3, EnergyProd = -2, AllowedHabitat = HabitatTypeEnum.Arctic, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 3, MatCost = 40, RequiredTech = 6 },
+            new PlanetImprovement { Name = "Wind Farm", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 3, AllowedHabitat = HabitatTypeEnum.Mountains, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 4, MatCost = 40, RequiredTech = 4 },
+            new PlanetImprovement { Name = "Hydroelectric Dam", FoodProd = 1, MatProd = 0, SciProd = 0, EnergyProd = 2, AllowedHabitat = HabitatTypeEnum.Valley, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 4, MatCost = 40, RequiredTech = 4 },
+            new PlanetImprovement { Name = "Solar Power Plant", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 4, AllowedHabitat = HabitatTypeEnum.Desert, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 4, MatCost = 50, RequiredTech = 4 },
+            new PlanetImprovement { Name = "Geothermal Power Plant", FoodProd = 0, MatProd = 0, SciProd = 0, EnergyProd = 5, AllowedHabitat = HabitatTypeEnum.Volcano, AllowedUnit = UnitTypeEnum.Scientists, TextureId = TextureId.Forest, TurnsToBuild = 5, MatCost = 60, RequiredTech = 8 }
         ];
 
         public static readonly List<ShipType> ShipTypes =
         [
-            new ShipType { Name = "Probe", MatCost = 50, MaintCost = 2, Speed = 150, EnergyperTurn = 1, TurnsToBuild = 3, RequiredTech = 0, TextureId = 61, Type = ShipTypeEnum.Probe, Capacity = 0 },
-            new ShipType { Name = "Colony Ship", MatCost = 200, MaintCost = 4, Speed = 100, EnergyperTurn = 6, TurnsToBuild = 5, RequiredTech = 9, TextureId = 62, Type = ShipTypeEnum.ColonyShip, Capacity = 0 },
-            new ShipType { Name = "Freighter", MatCost = 125, MaintCost = 8, Speed = 125, EnergyperTurn = 3, TurnsToBuild = 4, RequiredTech = 15, TextureId = 63, Type = ShipTypeEnum.Freighter, Capacity = 50 },
-            new ShipType { Name = "Terraformer", MatCost = 250, MaintCost = 6, Speed = 80, EnergyperTurn = 6, TurnsToBuild = 6, RequiredTech = 16, TextureId = 64, Type = ShipTypeEnum.Terraformer, Capacity = 0 },
+            new ShipType { Name = "Probe", MatCost = 50, MaintCost = 2, Speed = 150, EnergyperTurn = 1, TurnsToBuild = 3, RequiredTech = 0, TextureId = TextureId.Probe, Type = ShipTypeEnum.Probe, Capacity = 0 },
+            new ShipType { Name = "Colony Ship", MatCost = 200, MaintCost = 4, Speed = 100, EnergyperTurn = 6, TurnsToBuild = 5, RequiredTech = 9, TextureId = TextureId.ColonyShip, Type = ShipTypeEnum.ColonyShip, Capacity = 0 },
+            new ShipType { Name = "Freighter", MatCost = 125, MaintCost = 8, Speed = 125, EnergyperTurn = 3, TurnsToBuild = 4, RequiredTech = 15, TextureId = TextureId.Freighter, Type = ShipTypeEnum.Freighter, Capacity = 50 },
+            new ShipType { Name = "Terraformer", MatCost = 250, MaintCost = 6, Speed = 80, EnergyperTurn = 6, TurnsToBuild = 6, RequiredTech = 16, TextureId = TextureId.Terraformer, Type = ShipTypeEnum.Terraformer, Capacity = 0 },
         ];
+
+        public static readonly IReadOnlyDictionary<ShipTypeEnum, ShipType> ShipTypesByType =
+            ShipTypes.ToDictionary(shipType => shipType.Type);
 
         public static readonly List<Tech> Technologies =
         [
             new Tech { ID = 0, Name = "Colonization Basics", Description = "Fundamental settlement knowledge", Cost = 15, MinScience = 0, Prerequisites = [], BonusUnlocks = [], GridPosition = new Vector2(1, 7) },
-            new Tech { ID = 1, Name = "Industrial Mining", Description = "Improved resource extraction techniques", Cost = 50, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new() { Habitat = "Mountains", MatProd = 1 }], GridPosition = new Vector2(2, 1) },
-            new Tech { ID = 2, Name = "Research Methods", Description = "Foundations of scientific inquiry", Cost = 25, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new() { Habitat = "Desert", SciProd = 1 }, new HabitatBonus { Habitat = "Ruins", SciProd = 1 }], GridPosition = new Vector2(2, 4) },
+            new Tech { ID = 1, Name = "Industrial Mining", Description = "Improved resource extraction techniques", Cost = 50, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Mountains, MatProd = 1 }], GridPosition = new Vector2(2, 1) },
+            new Tech { ID = 2, Name = "Research Methods", Description = "Foundations of scientific inquiry", Cost = 25, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Desert, SciProd = 1 }, new HabitatBonus { Habitat = HabitatTypeEnum.Ruins, SciProd = 1 }], GridPosition = new Vector2(2, 4) },
             new Tech { ID = 3, Name = "Construction Techniques", Description = "Enhanced building practices", Cost = 60, MinScience = 20, Prerequisites = [0], BonusUnlocks = [], GridPosition = new Vector2(2, 8) },
-            new Tech { ID = 4, Name = "Renewable Energy", Description = "Sustainable power sources", Cost = 40, MinScience = 10, Prerequisites = [0], BonusUnlocks = [new() { Habitat = "Mountains", EnergyProd = 1 }, new HabitatBonus { Habitat = "Desert", EnergyProd = 1 }], GridPosition = new Vector2(2, 11) },
-            new Tech { ID = 5, Name = "Advanced Mining", Description = "Advanced mining operations", Cost = 60, MinScience = 30, Prerequisites = [1], BonusUnlocks = [new() { Habitat = "Volcano", MatProd = 1 }], GridPosition = new Vector2(3, 1) },
-            new Tech { ID = 6, Name = "Polar Research", Description = "Studies in extreme environments", Cost = 75, MinScience = 25, Prerequisites = [2], BonusUnlocks = [new() { Habitat = "Arctic", SciProd = 1 }], GridPosition = new Vector2(3, 3) },
-            new Tech { ID = 7, Name = "Advanced Genetics", Description = "Genetic manipulation for production", Cost = 120, MinScience = 50, Prerequisites = [2], BonusUnlocks = [new() { Habitat = "Forest", FoodProd = 1 }, new HabitatBonus { Habitat = "Prairie", FoodProd = 1 }], GridPosition = new Vector2(3, 5) },
-            new Tech { ID = 8, Name = "Geothermal Energy", Description = "Harnessing planetary heat", Cost = 80, MinScience = 40, Prerequisites = [4], BonusUnlocks = [new() { Habitat = "Volcano", EnergyProd = 2 }], GridPosition = new Vector2(3, 11) },
-            new Tech { ID = 9, Name = "Colonization Technology", Description = "Nanoscale building enhancements", Cost = 150, MinScience = 70, Prerequisites = [3], BonusUnlocks = [new() { Habitat = "Valley", MatProd = 1 }], GridPosition = new Vector2(3, 8) },
-            new Tech { ID = 10, Name = "Quantum Materials", Description = "Exotic material processing", Cost = 325, MinScience = 90, Prerequisites = [5], BonusUnlocks = [new() { Habitat = "Mountains", MatProd = 2 }], GridPosition = new Vector2(4, 1) },
-            new Tech { ID = 11, Name = "Alien Xenology", Description = "Deep study of alien life", Cost = 350, MinScience = 80, Prerequisites = [6], BonusUnlocks = [new() { Habitat = "Ruins", SciProd = 2 }], GridPosition = new Vector2(4, 3) },
-            new Tech { ID = 12, Name = "Fusion Power", Description = "Advanced energy fusion", Cost = 150, MinScience = 120, Prerequisites = [8], BonusUnlocks = [new() { Habitat = "City", EnergyProd = 2 }], GridPosition = new Vector2(4, 11) },
+            new Tech { ID = 4, Name = "Renewable Energy", Description = "Sustainable power sources", Cost = 40, MinScience = 10, Prerequisites = [0], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Mountains, EnergyProd = 1 }, new HabitatBonus { Habitat = HabitatTypeEnum.Desert, EnergyProd = 1 }], GridPosition = new Vector2(2, 11) },
+            new Tech { ID = 5, Name = "Advanced Mining", Description = "Advanced mining operations", Cost = 60, MinScience = 30, Prerequisites = [1], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Volcano, MatProd = 1 }], GridPosition = new Vector2(3, 1) },
+            new Tech { ID = 6, Name = "Polar Research", Description = "Studies in extreme environments", Cost = 75, MinScience = 25, Prerequisites = [2], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Arctic, SciProd = 1 }], GridPosition = new Vector2(3, 3) },
+            new Tech { ID = 7, Name = "Advanced Genetics", Description = "Genetic manipulation for production", Cost = 120, MinScience = 50, Prerequisites = [2], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Forest, FoodProd = 1 }, new HabitatBonus { Habitat = HabitatTypeEnum.Prairie, FoodProd = 1 }], GridPosition = new Vector2(3, 5) },
+            new Tech { ID = 8, Name = "Geothermal Energy", Description = "Harnessing planetary heat", Cost = 80, MinScience = 40, Prerequisites = [4], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Volcano, EnergyProd = 2 }], GridPosition = new Vector2(3, 11) },
+            new Tech { ID = 9, Name = "Colonization Technology", Description = "Nanoscale building enhancements", Cost = 150, MinScience = 70, Prerequisites = [3], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Valley, MatProd = 1 }], GridPosition = new Vector2(3, 8) },
+            new Tech { ID = 10, Name = "Quantum Materials", Description = "Exotic material processing", Cost = 325, MinScience = 90, Prerequisites = [5], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Mountains, MatProd = 2 }], GridPosition = new Vector2(4, 1) },
+            new Tech { ID = 11, Name = "Alien Xenology", Description = "Deep study of alien life", Cost = 350, MinScience = 80, Prerequisites = [6], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.Ruins, SciProd = 2 }], GridPosition = new Vector2(4, 3) },
+            new Tech { ID = 12, Name = "Fusion Power", Description = "Advanced energy fusion", Cost = 150, MinScience = 120, Prerequisites = [8], BonusUnlocks = [new() { Habitat = HabitatTypeEnum.City, EnergyProd = 2 }], GridPosition = new Vector2(4, 11) },
             new Tech { ID = 13, Name = "Farming Techniques", Description = "New techniques of farming", Cost = 40, MinScience = 0, Prerequisites = [0], BonusUnlocks = [], GridPosition = new Vector2(2, 13) },
             new Tech { ID = 14, Name = "Aquaculture Development", Description = "Deep research about water resources", Cost = 120, MinScience = 15, Prerequisites = [13], BonusUnlocks = [], GridPosition = new Vector2(3, 13) },
             new Tech { ID = 15, Name = "Freight Logistics", Description = "Enables basic freighter ships", Cost = 175, MinScience = 25, Prerequisites = [9], BonusUnlocks = [], GridPosition = new Vector2(4, 7) },
             new Tech { ID = 16, Name = "Terraformation", Description = "Technology to modify temperature", Cost = 275, MinScience = 25, Prerequisites = [9], BonusUnlocks = [], GridPosition = new Vector2(4, 9) },
         ];
 
+        // Rounded 5%/10%/20% style changes, never less than 1 so the message can always state a real amount.
+        private static int Percent(int value, double fraction) =>
+            Math.Max(1, (int)Math.Round(value * fraction, MidpointRounding.AwayFromZero));
+
         public static readonly List<GameEvent> GameEvents =
         [
             new GameEvent
             {
                 Name = "Meteor Strike",
-                GetDescription = (bh, target) => $"A meteor has struck {((Planet)target).Name}, some population has been lost,\nsome materials could be fetched though.",
-                GetValidTargets = bh => bh.Planets.Where(p => p.Population > 0).Cast<object>().ToList(),
                 Weight = 10,
-                Execute = (game, target) => { var planet = (Planet)target; planet.Population = (int)Math.Round(planet.Population * 0.95); planet.Mat += 15; }
+                GetValidTargets = session => session.World.Planets.Where(p => p.Population > 0).Cast<object>().ToList(),
+                Apply = (session, target) =>
+                {
+                    var planet = (Planet)target;
+                    int popBefore = planet.Population;
+                    int popLost = Math.Min(popBefore, Percent(popBefore, 0.05));
+                    const int salvaged = 15;
+                    planet.Population = popBefore - popLost;
+                    planet.Mat += salvaged;
+                    return $"A meteor has struck {planet.Name}: {popLost} population lost\n(from {popBefore} to {planet.Population}), but {salvaged} materials were salvaged.";
+                }
             },
             new GameEvent
             {
                 Name = "Solar Flare",
-                GetDescription = (bh, target) => $"A solar flare has hit {((Planet)target).Name}\ncausing energy shortages.",
-                GetValidTargets = bh => bh.Planets.Where(p => p.Population > 0 && p.Energy > 10).Cast<object>().ToList(),
                 Weight = 10,
-                Execute = (game, target) => { var planet = (Planet)target; planet.Energy = (int)Math.Round(planet.Energy * 0.8); }
+                GetValidTargets = session => session.World.Planets.Where(p => p.Population > 0 && p.Energy > 10).Cast<object>().ToList(),
+                Apply = (session, target) =>
+                {
+                    var planet = (Planet)target;
+                    int energyBefore = planet.Energy;
+                    int energyLost = Math.Min(energyBefore, Percent(energyBefore, 0.20));
+                    planet.Energy = energyBefore - energyLost;
+                    return $"A solar flare has hit {planet.Name}: {energyLost} energy lost\n(from {energyBefore} to {planet.Energy}).";
+                }
             },
             new GameEvent
             {
                 Name = "Good Harvest",
-                GetDescription = (bh, target) => $"A good harvest on {((Planet)target).Name}\nhas increased food production.",
-                GetValidTargets = bh => bh.Planets.Where(p => p.Food > 20).Cast<object>().ToList(),
                 Weight = 5,
-                Execute = (game, target) => { var planet = (Planet)target; planet.Food = (int)Math.Round(planet.Food * 1.05); }
+                GetValidTargets = session => session.World.Planets.Where(p => p.Population > 0 && p.Food > 20).Cast<object>().ToList(),
+                Apply = (session, target) =>
+                {
+                    var planet = (Planet)target;
+                    int foodGained = Percent(planet.Food, 0.05);
+                    planet.Food += foodGained;
+                    return $"A good harvest on {planet.Name} has yielded {foodGained} extra food\n(now {planet.Food}).";
+                }
             },
             new GameEvent
             {
                 Name = "Technological Breakthrough",
-                GetDescription = (bh, target) => $"A technological breakthrough on {((Planet)target).Name}\nhas increased production efficiency.",
-                GetValidTargets = bh => bh.Planets.Where(p => p.Population > 0).Cast<object>().ToList(),
                 Weight = 5,
-                Execute = (game, target) => { var planet = (Planet)target; planet.Mat = (int)Math.Round(planet.Mat * 1.05); }
+                GetValidTargets = session => session.World.Planets.Where(p => p.Population > 0 && p.Mat > 0).Cast<object>().ToList(),
+                Apply = (session, target) =>
+                {
+                    var planet = (Planet)target;
+                    int matGained = Percent(planet.Mat, 0.05);
+                    planet.Mat += matGained;
+                    return $"A technological breakthrough on {planet.Name} has saved {matGained} materials\n(now {planet.Mat}).";
+                }
             },
             new GameEvent
             {
                 Name = "Baby Boom",
-                GetDescription = (bh, target) => $"A baby boom on {((Planet)target).Name} has increased the population.",
-                GetValidTargets = bh => bh.Planets.Where(p => p.Population > 0).Cast<object>().ToList(),
                 Weight = 5,
-                Execute = (game, target) => { var planet = (Planet)target; planet.Population = (int)Math.Round(planet.Population * 1.1); }
+                GetValidTargets = session => session.World.Planets.Where(p => p.Population > 0).Cast<object>().ToList(),
+                Apply = (session, target) =>
+                {
+                    var planet = (Planet)target;
+                    int popGained = Percent(planet.Population, 0.10);
+                    planet.Population += popGained;
+                    return $"A baby boom on {planet.Name} has added {popGained} population\n(now {planet.Population}).";
+                }
             }
         ];
 

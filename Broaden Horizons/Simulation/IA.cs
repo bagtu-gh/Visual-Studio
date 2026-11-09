@@ -65,7 +65,7 @@ namespace BroadenHorizons
 
             EnsurePlayableGame();
 
-            _report = new SimulationReport { StartTurn = Constants.TURN };
+            _report = new SimulationReport { StartTurn = Game.State.Turn };
             Log("=== AI SIMULATION START ===");
 
             for (int i = 0; i < turns; i++)
@@ -142,7 +142,7 @@ namespace BroadenHorizons
             chosen.IsInProgress = true;
             Game.Services.Technology.CurrentResearch = chosen.ID;
             Game.Services.Technology.GlobalScience -= chosen.MinScience;
-            Log($"Turn {Constants.TURN}: researching {chosen.Name}");
+            Log($"Turn {Game.State.Turn}: researching {chosen.Name}");
         }
 
         private static int GetResearchPriority(int techId)
@@ -163,14 +163,14 @@ namespace BroadenHorizons
                          .ThenBy(r => Game.World.HabitatTypes[planet.Habitat[r]].PopNeeded))
             {
                 int popNeeded = Game.World.HabitatTypes[planet.Habitat[region]].PopNeeded;
-                if (Functions.GetPlanetPopulation(planet, "Unassigned") < popNeeded)
+                if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) < popNeeded)
                     continue;
 
                 if (ShouldReserveColonistsForColony(planetId, popNeeded))
                     continue;
 
                 planet.HabitatPopulated[region] = true;
-                Log($"Turn {Constants.TURN}: populated {planet.Name} region {region}");
+                Log($"Turn {Game.State.Turn}: populated {planet.Name} region {region}");
                 return;
             }
         }
@@ -192,15 +192,15 @@ namespace BroadenHorizons
                 explorer.Status = UnitStatus.Busy;
                 Game.World.TurnActions.Add(new TurnAction
                 {
-                    ActionTurn = Constants.TURN,
-                    TurnFinal = Constants.TURN + (planet.Habitat[target] < 0 ? Functions.GetTurnsToExplore(target) : 1),
+                    ActionTurn = Game.State.Turn,
+                    TurnFinal = Game.State.Turn + (planet.Habitat[target] < 0 ? Functions.GetTurnsToExplore(target) : 1),
                     PlanetCode = planetId,
                     ID = explorer.ID,
                     ActionType = ActionType.MovingOrExploring,
                     TargetReg = target
                 });
 
-                Log($"Turn {Constants.TURN}: explorer sent to {planet.Name} region {target}");
+                Log($"Turn {Game.State.Turn}: explorer sent to {planet.Name} region {target}");
                 return;
             }
         }
@@ -208,9 +208,9 @@ namespace BroadenHorizons
         private int FindNeighborRegion(Planet planet, int currentRegion, bool unexplored)
         {
             var candidates = new List<int>();
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < Constants.HEX_NEIGHBOR_COUNT; i++)
             {
-                int neighbor = Game.World.Neighbors[currentRegion * 6 + i];
+                int neighbor = Game.World.Neighbors[currentRegion * Constants.HEX_NEIGHBOR_COUNT + i];
                 if (neighbor < 0 || neighbor > Constants.MAX_PLANET_DIMENS)
                     continue;
 
@@ -243,8 +243,8 @@ namespace BroadenHorizons
             planet.Mat -= improvement.MatCost;
             Game.World.TurnActions.Add(new TurnAction
             {
-                ActionTurn = Constants.TURN,
-                TurnFinal = Constants.TURN + improvement.TurnsToBuild,
+                ActionTurn = Game.State.Turn,
+                TurnFinal = Game.State.Turn + improvement.TurnsToBuild,
                 PlanetCode = planetId,
                 ID = -1,
                 ActionType = ActionType.Building,
@@ -252,7 +252,7 @@ namespace BroadenHorizons
                 ImprovementIndex = bestBuild.ImprovementIndex
             });
 
-            Log($"Turn {Constants.TURN}: building {improvement.Name} on {planet.Name}");
+            Log($"Turn {Game.State.Turn}: building {improvement.Name} on {planet.Name}");
         }
 
         private IEnumerable<BuildCandidate> GetBuildCandidates(Planet planet, PlanetNeeds needs)
@@ -312,7 +312,7 @@ namespace BroadenHorizons
                 return false;
 
             int turns = GetTravelTurns(ship.TypeIndex, planetId, target.index);
-            int energy = turns * GameData.ShipTypes[(int)ship.TypeIndex].EnergyperTurn;
+            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
             int roundTripEnergy = energy * 2;
 
             if (Game.World.Planets[planetId].Energy < roundTripEnergy)
@@ -320,13 +320,13 @@ namespace BroadenHorizons
 
             Game.Services.Ships.LaunchProbeShip(ship, new LaunchData
             {
-                Turn = Constants.TURN,
+                Turn = Game.State.Turn,
                 TurnsNeeded = turns,
                 EnergyNeeded = energy,
                 TargetPlanet = target.index
             });
             Game.Services.Messages?.Dismiss();
-            Log($"Turn {Constants.TURN}: probe launched to {target.planet.Name}");
+            Log($"Turn {Game.State.Turn}: probe launched to {target.planet.Name}");
             return true;
         }
 
@@ -350,17 +350,17 @@ namespace BroadenHorizons
                 return false;
 
             FreePopulationForColony(planetId);
-            if (Functions.GetPlanetPopulation(origin, "Unassigned") < Constants.COLONY_POPULATION_COST)
+            if (Functions.GetPlanetPopulation(origin, PopulationAllocationType.Unassigned) < Constants.COLONY_POPULATION_COST)
                 return false;
 
             int turns = GetTravelTurns(ship.TypeIndex, planetId, target.index);
-            int energy = turns * GameData.ShipTypes[(int)ship.TypeIndex].EnergyperTurn;
+            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
             if (origin.Energy < energy)
                 return false;
 
-            Game.Services.Ships.LaunchColonyShip(ship, target.index, Constants.TURN, energy, turns);
+            Game.Services.Ships.LaunchColonyShip(ship, target.index, Game.State.Turn, energy, turns);
             Game.Services.Messages?.Dismiss();
-            Log($"Turn {Constants.TURN}: colony ship launched to {target.planet.Name}");
+            Log($"Turn {Game.State.Turn}: colony ship launched to {target.planet.Name}");
             return true;
         }
 
@@ -384,23 +384,24 @@ namespace BroadenHorizons
                 return;
             }
 
-            int neededWorker = FindNeededWorkerType(planetId, needs);
-            if (neededWorker >= 0 && CanRecruitUnit(planet, neededWorker))
+            UnitTypeEnum? neededWorker = FindNeededWorkerType(planetId, needs);
+            if (neededWorker.HasValue && CanRecruitUnit(planet, neededWorker.Value))
             {
-                Game.Services.Units.RecruitUnit(planetId, neededWorker, Constants.TURN);
+                UnitTypeEnum workerType = neededWorker.Value;
+                Game.Services.Units.RecruitUnit(planetId, workerType, Game.State.Turn);
                 Game.State.RecruitedThisTurn[planetId] = true;
-                Log($"Turn {Constants.TURN}: recruiting {Game.World.UnitTypes[neededWorker].Name} on {planet.Name}");
+                Log($"Turn {Game.State.Turn}: recruiting {GameData.UnitTypesByType[workerType].Name} on {planet.Name}");
                 return;
             }
 
-            int explorerType = (int)UnitTypeEnum.Explorers;
+            UnitTypeEnum explorerType = UnitTypeEnum.Explorers;
             int desiredExplorers = HasUnexploredRegions(planet) ? 2 : 1;
             if (CanRecruitUnit(planet, explorerType) &&
                 Game.Services.Units.GetUnitsOnPlanet(planetId).Count(u => u.Type == UnitTypeEnum.Explorers) < desiredExplorers)
             {
-                Game.Services.Units.RecruitUnit(planetId, explorerType, Constants.TURN);
+                Game.Services.Units.RecruitUnit(planetId, explorerType, Game.State.Turn);
                 Game.State.RecruitedThisTurn[planetId] = true;
-                Log($"Turn {Constants.TURN}: recruiting explorer on {planet.Name}");
+                Log($"Turn {Game.State.Turn}: recruiting explorer on {planet.Name}");
             }
         }
 
@@ -421,7 +422,7 @@ namespace BroadenHorizons
 
         private bool CanBuildShip(int planetId, ShipTypeEnum type)
         {
-            ShipType shipType = GameData.ShipTypes[(int)type];
+            ShipType shipType = GameData.ShipTypesByType[type];
             return (shipType.RequiredTech == -1 || Game.World.Technologies[shipType.RequiredTech].IsResearched) &&
                    Game.World.Planets[planetId].Mat >= shipType.MatCost;
         }
@@ -431,7 +432,7 @@ namespace BroadenHorizons
             if (!NeedsColonyShip())
                 return false;
 
-            ShipType colonyShip = GameData.ShipTypes[(int)ShipTypeEnum.ColonyShip];
+            ShipType colonyShip = GameData.ShipTypesByType[ShipTypeEnum.ColonyShip];
             bool hasTech = colonyShip.RequiredTech == -1 || Game.World.Technologies[colonyShip.RequiredTech].IsResearched;
             return hasTech && Game.World.Planets[planetId].Mat < colonyShip.MatCost;
         }
@@ -441,15 +442,16 @@ namespace BroadenHorizons
             if (!HasExploredColonizationTarget())
                 return false;
 
+            ShipType colonyShip = GameData.ShipTypesByType[ShipTypeEnum.ColonyShip];
             bool canBuildOrHasColonyShip =
-                GameData.ShipTypes[(int)ShipTypeEnum.ColonyShip].RequiredTech == -1 ||
-                Game.World.Technologies[GameData.ShipTypes[(int)ShipTypeEnum.ColonyShip].RequiredTech].IsResearched ||
+                colonyShip.RequiredTech == -1 ||
+                Game.World.Technologies[colonyShip.RequiredTech].IsResearched ||
                 Game.Services.Ships.Ships.Any(s => s.TypeIndex == ShipTypeEnum.ColonyShip);
 
             if (!canBuildOrHasColonyShip)
                 return false;
 
-            int freePopulationAfterAssignment = Functions.GetPlanetPopulation(Game.World.Planets[planetId], "Unassigned") - populationNeeded;
+            int freePopulationAfterAssignment = Functions.GetPlanetPopulation(Game.World.Planets[planetId], PopulationAllocationType.Unassigned) - populationNeeded;
             return freePopulationAfterAssignment < Constants.COLONY_POPULATION_COST;
         }
 
@@ -463,7 +465,7 @@ namespace BroadenHorizons
             Planet planet = Game.World.Planets[planetId];
             PlanetNeeds needs = GetPlanetNeeds(planetId);
 
-            while (Functions.GetPlanetPopulation(planet, "Unassigned") < Constants.COLONY_POPULATION_COST)
+            while (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) < Constants.COLONY_POPULATION_COST)
             {
                 int region = Enumerable.Range(1, Constants.MAX_PLANET_DIMENS)
                     .Where(r => planet.HabitatPopulated[r])
@@ -475,7 +477,7 @@ namespace BroadenHorizons
 
                 ReleaseWorkerFromRegion(planet, region);
                 planet.HabitatPopulated[region] = false;
-                Log($"Turn {Constants.TURN}: freed colonists from {planet.Name} region {region} for colony launch");
+                Log($"Turn {Game.State.Turn}: freed colonists from {planet.Name} region {region} for colony launch");
             }
         }
 
@@ -494,19 +496,19 @@ namespace BroadenHorizons
 
         private void BuildShip(int planetId, ShipTypeEnum type)
         {
-            ShipType shipType = GameData.ShipTypes[(int)type];
-            Game.Services.Ships.StartBuildingShip(planetId, shipType, Constants.TURN);
+            ShipType shipType = GameData.ShipTypesByType[type];
+            Game.Services.Ships.StartBuildingShip(planetId, shipType, Game.State.Turn);
             Game.State.RecruitedThisTurn[planetId] = true;
-            Log($"Turn {Constants.TURN}: building {shipType.Name} on {Game.World.Planets[planetId].Name}");
+            Log($"Turn {Game.State.Turn}: building {shipType.Name} on {Game.World.Planets[planetId].Name}");
         }
 
-        private bool CanRecruitUnit(Planet planet, int unitTypeIndex)
+        private bool CanRecruitUnit(Planet planet, UnitTypeEnum unitType)
         {
-            UnitType unitType = Game.World.UnitTypes[unitTypeIndex];
-            return (unitType.RequiredTech == -1 || Game.World.Technologies[unitType.RequiredTech].IsResearched) &&
-                   planet.Food >= unitType.FoodCost &&
-                   planet.Mat >= unitType.MatCost &&
-                   Functions.GetPlanetPopulation(planet, "Unassigned") >= unitType.PopCost;
+            UnitType unitData = GameData.UnitTypesByType[unitType];
+            return (unitData.RequiredTech == -1 || Game.World.Technologies[unitData.RequiredTech].IsResearched) &&
+                   planet.Food >= unitData.FoodCost &&
+                   planet.Mat >= unitData.MatCost &&
+                   Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= unitData.PopCost;
         }
 
         private void AssignWorkersToImprovements(int planetId)
@@ -516,7 +518,7 @@ namespace BroadenHorizons
 
             foreach (Unit unit in Game.Services.Units.GetUnitsOnPlanet(planetId)
                          .Where(u => u.Status == UnitStatus.Idle && u.Type != UnitTypeEnum.Explorers)
-                         .OrderByDescending(u => ScoreUnitForNeeds(Game.World.UnitTypes[(int)u.Type], needs)))
+                         .OrderByDescending(u => ScoreUnitForNeeds(GameData.UnitTypesByType[u.Type], needs)))
             {
                 int bestRegion = Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
                     .Where(region => planet.HabitatPopulated[region])
@@ -532,11 +534,11 @@ namespace BroadenHorizons
                 planet.OccupiedByUnit[bestRegion] = unit.ID;
                 unit.Region = bestRegion;
                 unit.Status = UnitStatus.InImprovement;
-                Log($"Turn {Constants.TURN}: assigned {unit.Name} to {planet.Name} region {bestRegion}");
+                Log($"Turn {Game.State.Turn}: assigned {unit.Name} to {planet.Name} region {bestRegion}");
             }
         }
 
-        private int FindNeededWorkerType(int planetId, PlanetNeeds needs)
+        private UnitTypeEnum? FindNeededWorkerType(int planetId, PlanetNeeds needs)
         {
             Planet planet = Game.World.Planets[planetId];
             var idleAndAssigned = Game.Services.Units.GetUnitsOnPlanet(planetId)
@@ -551,15 +553,15 @@ namespace BroadenHorizons
                 .Select(region => Game.World.PlanetImprovements[planet.Improvements[region]].AllowedUnit)
                 .Distinct()
                 .Where(type => !idleAndAssigned.Contains(type))
-                .Where(type => CanRecruitUnit(planet, (int)type))
-                .OrderByDescending(type => ScoreUnitForNeeds(Game.World.UnitTypes[(int)type], needs))
-                .Select(type => (int)type)
-                .FirstOrDefault(-1);
+                .Where(type => CanRecruitUnit(planet, type))
+                .OrderByDescending(type => ScoreUnitForNeeds(GameData.UnitTypesByType[type], needs))
+                .Select(type => (UnitTypeEnum?)type)
+                .FirstOrDefault();
         }
 
         private void ProcessTurn()
         {
-            Constants.TURN++;
+            Game.State.AdvanceTurn();
 
             for (int i = 0; i < Game.State.RecruitedThisTurn.Length; i++)
                 Game.State.RecruitedThisTurn[i] = false;
@@ -571,7 +573,7 @@ namespace BroadenHorizons
             ProcessTurnActions(summary);
             ProcessShips(summary);
             CheckResearchWarnings(summary);
-            if (Constants.EVENTS_ON)
+            if (Game.Settings.EventsEnabled)
                 Game.Services.Events?.TryTriggerEvent(summary);
             ProcessShortages(summary);
             CheckRegionPopulation(summary);
@@ -594,14 +596,14 @@ namespace BroadenHorizons
                 planet.Mat += production.Materials;
                 planet.Energy += production.Energy;
 
-                int foodDelta = int.Parse(Game.Services.Production.CalculateProductionTurn(p, "Food"));
-                planet.Population += int.Parse(Functions.GetPopModifier(planet, foodDelta));
+                int foodDelta = Game.Services.Production.CalculateProduction(p, ResourceType.Food);
+                planet.Population += Functions.CalculatePopulationChange(planet, foodDelta);
             }
         }
 
         private void ProcessResearch(List<string> summary)
         {
-            int scienceProduced = int.Parse(Game.Services.Production.CalculateProductionTurn(-1, "Science"));
+            int scienceProduced = Game.Services.Production.CalculateProduction(-1, ResourceType.Science);
             Game.Services.Technology.ProcessTurnResearch(scienceProduced, summary, out _techResearchedThisTurn);
         }
 
@@ -610,7 +612,7 @@ namespace BroadenHorizons
             for (int i = Game.World.TurnActions.Count - 1; i >= 0; i--)
             {
                 TurnAction action = Game.World.TurnActions[i];
-                if (Constants.TURN < action.TurnFinal)
+                if (Game.State.Turn < action.TurnFinal)
                     continue;
 
                 switch (action.ActionType)
@@ -673,7 +675,7 @@ namespace BroadenHorizons
                 planet.Habitat[region] = habitatIndex;
                 HabitatType habitat = Game.World.HabitatTypes[habitatIndex];
 
-                if (Functions.GetPlanetPopulation(planet, "Unassigned") >= habitat.PopNeeded &&
+                if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= habitat.PopNeeded &&
                     !ShouldReserveColonistsForColony(action.PlanetCode, habitat.PopNeeded))
                 {
                     planet.HabitatPopulated[region] = true;
@@ -712,7 +714,7 @@ namespace BroadenHorizons
 
         private void ProcessShips(List<string> summary)
         {
-            summary.AddRange(Game.Services.Ships.ProcessEndTurn(Constants.TURN));
+            summary.AddRange(Game.Services.Ships.ProcessEndTurn(Game.State.Turn));
         }
 
         private void ProcessShortages(List<string> summary)
@@ -741,7 +743,7 @@ namespace BroadenHorizons
         {
             foreach (Planet planet in Game.World.Planets.Where(p => p != null && p.Status == PlanetStatus.Owned))
             {
-                while (planet.Population < Functions.GetPlanetPopulation(planet, "Assigned"))
+                while (planet.Population < Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned))
                 {
                     int region = planet.HabitatPopulated
                         .Select((populated, index) => new { populated, index })
@@ -773,25 +775,25 @@ namespace BroadenHorizons
             }
         }
 
-        private static string BuildSummaryText(List<string> summary)
+        private string BuildSummaryText(List<string> summary)
         {
             if (summary.Count > 0)
             {
-                return $"Turn {Constants.TURN - 1} Summary:\n\n" +
+                return $"Turn {Game.State.Turn - 1} Summary:\n\n" +
                        string.Join("\n\n", summary);
             }
 
-            return $"Turn {Constants.TURN - 1} completed. No actions finished this turn.";
+            return $"Turn {Game.State.Turn - 1} completed. No actions finished this turn.";
         }
 
-        private static void LogTurnToFile(string summaryText)
+        private void LogTurnToFile(string summaryText)
         {
             try
             {
                 string filePath = Constants.TURN_LOG_FILE;
                 string logEntry = $"{summaryText}\n\n";
 
-                if (Constants.TURN == 2 || !System.IO.File.Exists(filePath))
+                if (Game.State.Turn == 2 || !System.IO.File.Exists(filePath))
                 {
                     System.IO.File.WriteAllText(filePath, logEntry);
                     return;
@@ -807,7 +809,7 @@ namespace BroadenHorizons
 
         private void CaptureStats()
         {
-            _report.EndTurn = Constants.TURN;
+            _report.EndTurn = Game.State.Turn;
             _report.OwnedPlanets = Game.World.Planets.Count(p => p != null && p.Status == PlanetStatus.Owned);
             _report.ExploredPlanets = Game.World.Planets.Count(p => p != null && p.Status != PlanetStatus.Unexplored);
             _report.TotalPopulation = Game.World.Planets.Sum(p => p?.Population ?? 0);
@@ -829,7 +831,7 @@ namespace BroadenHorizons
         private int GetTravelTurns(ShipTypeEnum shipType, int origin, int target)
         {
             float distance = Vector2.Distance(GetPlanetPos(origin), GetPlanetPos(target));
-            int speed = GameData.ShipTypes[(int)shipType].Speed;
+            int speed = GameData.ShipTypesByType[shipType].Speed;
             return Math.Max(1, (int)Math.Ceiling(distance / speed));
         }
 

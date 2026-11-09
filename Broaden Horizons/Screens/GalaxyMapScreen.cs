@@ -23,12 +23,12 @@ namespace BroadenHorizons.Screens
             if (keyboard.IsKeyDown(Keys.Down) || keyboard.IsKeyDown(Keys.S)) _game.ScrollOffset.Y += Constants.SCROLL_SPEED;
             if (keyboard.IsKeyDown(Keys.Up) || keyboard.IsKeyDown(Keys.W)) _game.ScrollOffset.Y -= Constants.SCROLL_SPEED;
 
-            _game.ScrollOffset.X = MathHelper.Clamp(_game.ScrollOffset.X, 0, _game.Textures.ContainsKey(1) ? _game.Textures[1].Width - Constants.SCREEN_WIDTH : 0);
-            float maxScrollY = Math.Max(0, _game.Textures[1].Height - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
+            _game.ScrollOffset.X = MathHelper.Clamp(_game.ScrollOffset.X, 0, _game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH : 0);
+            float maxScrollY = Math.Max(0, _game.Textures[TextureId.Galaxy].Height - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
             _game.ScrollOffset.Y = MathHelper.Clamp(_game.ScrollOffset.Y, 0, maxScrollY);
 
-            if (_game.ScrollOffset.X >= (_game.Textures.ContainsKey(1) ? _game.Textures[1].Width : 0) || _game.ScrollOffset.X <= -1) _game.ScrollOffset.X = _game.PosX;
-            if (_game.ScrollOffset.Y >= (_game.Textures.ContainsKey(1) ? _game.Textures[1].Height : 0) || _game.ScrollOffset.Y <= -1) _game.ScrollOffset.Y = _game.PosY;
+            if (_game.ScrollOffset.X >= (_game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Width : 0) || _game.ScrollOffset.X <= -1) _game.ScrollOffset.X = _game.PosX;
+            if (_game.ScrollOffset.Y >= (_game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Height : 0) || _game.ScrollOffset.Y <= -1) _game.ScrollOffset.Y = _game.PosY;
 
             _game.PosX = (int)_game.ScrollOffset.X;
             _game.PosY = (int)_game.ScrollOffset.Y;
@@ -74,7 +74,7 @@ namespace BroadenHorizons.Screens
 
             _game.mousePos = new Vector2(mouse.X, mouse.Y);
 
-            if (_game._topBar.HandleTopBarTooltips(TopBarRenderer.TopBarMode.Global, _game.mousePos, Constants.TURN, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProductionTurn, null, _game._productionManager.BuildGlobalProductionTooltip, null, -1, out string tt, out Vector2 tp))
+            if (_game._topBar.HandleTopBarTooltips(TopBarRenderer.TopBarMode.Global, _game.mousePos, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction, null, _game._productionManager.BuildGlobalProductionTooltip, null, -1, out string tt, out Vector2 tp))
             {
                 _game.tooltipText = tt;
             }
@@ -108,10 +108,12 @@ namespace BroadenHorizons.Screens
 
                 if (mouse.Y >= Constants.TOP_BAR_HEIGHT)
                 {
-                    for (int i = 0; i < Constants.NUM_PLANETS; i++)
+                    for (int i = 0; i < _game.Planets.Length; i++)
                     {
                         float dist = Vector2.Distance(new Vector2(_game.MouseMapX, _game.MouseMapY), new Vector2(_game.Planets[i].XPos, _game.Planets[i].YPos));
-                        float size = _game.Planets[i].Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS;
+                        bool known = _game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored;
+                        // Same size that Draw() uses (unexplored planets are drawn small and must not reveal their real size)
+                        float size = known ? _game.Planets[i].Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS : Constants.PLANET_GALAXY_SCALE / 3f;
                         if (dist <= size / 2)
                         {
                             if (_game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored)
@@ -142,14 +144,14 @@ namespace BroadenHorizons.Screens
         {
             _game.GraphicsDevice.Clear(Color.Black);
             Vector2 mapPosition = new Vector2(-_game.ScrollOffset.X, Constants.TOP_BAR_HEIGHT - _game.ScrollOffset.Y);
-            _game._spriteBatch.Draw(_game.Textures[1], mapPosition, null, Color.White);
+            _game._spriteBatch.Draw(_game.Textures[TextureId.Galaxy], mapPosition, null, Color.White);
 
             foreach (var star in _game.StarPositions)
             {
                 _game._spriteBatch.Draw(_game._pixel, star - _game.ScrollOffset, Color.White);
             }
 
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            for (int i = 0; i < _game.Planets.Length; i++)
             {
                 Vector2 pos = new Vector2(_game.Planets[i].XPos - _game.ScrollOffset.X, _game.Planets[i].YPos - _game.ScrollOffset.Y);
                 float size = (_game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored) ? _game.Planets[i].Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS : Constants.PLANET_GALAXY_SCALE / 3f;
@@ -180,14 +182,14 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(pos.X + _game.Planets[i].Dimens + 5f, pos.Y + _game.Planets[i].Dimens / 4 - nameSize.Y / 2), Color.White);
             }
 
-            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, Constants.TURN, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProductionTurn);
+            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             bool hasTechTreeActions = Tech.HasTechTreeActions(_game.Techs, _game._techManager.GlobalScience);
             UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions, _game.Techs, _game._techManager.GlobalScience, gameTime);
 
             foreach (var ship in _game._shipManager.GetShipsInTransit())
             {
-                var tex = _game.Textures[GameData.ShipTypes[ship.TypeIndex.GetHashCode()].TextureId];
+                var tex = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
                 Vector2 adjustedPosition = ship.CurrentPosition - _game.ScrollOffset;
                 _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f, Vector2.Zero, 0.05f, SpriteEffects.None, 0f);
             }

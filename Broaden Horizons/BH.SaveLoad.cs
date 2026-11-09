@@ -16,8 +16,9 @@ namespace BroadenHorizons
         public class GameStateData
         {
             // Versioning & metadata
-            public int SaveVersion { get; set; } = 3;               // Bumped to 3 for ships
+            public int SaveVersion { get; set; } = CurrentSaveVersion;
             public DateTime SavedAtUtc { get; set; } = DateTime.UtcNow;
+            public int NumPlanets { get; set; }
 
             // Camera / selection / UI state
             public int Turn;
@@ -49,18 +50,23 @@ namespace BroadenHorizons
             public int NextShipId { get; set; } = 0;
         }
 
+        internal const int CurrentSaveVersion = 4;
+
         // -----------------------------
         // JSON Options
         // -----------------------------
+        // Enums are written by name; numbers (older saves) and names are both accepted when loading.
         private static readonly JsonSerializerOptions _saveOptions = new()
         {
             WriteIndented = true,
-            IncludeFields = true
+            IncludeFields = true,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
         };
 
         private static readonly JsonSerializerOptions _loadOptions = new()
         {
-            IncludeFields = true
+            IncludeFields = true,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
         };
 
         [Serializable]
@@ -73,9 +79,44 @@ namespace BroadenHorizons
             public string FilePath { get; set; } = string.Empty;
         }
 
+        // Saves live in a per-user folder (the old behaviour of writing next to the exe / working directory
+        // failed when the game was installed in a read-only location).
         internal static string GetSaveSlotPath(int slotIndex)
         {
+            return Path.Combine(Constants.DATA_DIRECTORY, "Saves", $"game_save_slot{slotIndex + 1}.json");
+        }
+
+        // Where older versions stored the slot (current working directory).
+        private static string GetLegacySaveSlotPath(int slotIndex)
+        {
             return $"game_save_slot{slotIndex + 1}.json";
+        }
+
+        // Path to read a slot from: the new location, or a legacy save if only that exists.
+        internal static string GetReadableSaveSlotPath(int slotIndex)
+        {
+            string path = GetSaveSlotPath(slotIndex);
+            if (File.Exists(path))
+                return path;
+
+            string legacy = GetLegacySaveSlotPath(slotIndex);
+            return File.Exists(legacy) ? legacy : path;
+        }
+
+        private List<SaveSlotInfo> _saveSlotInfoCache;
+
+        internal void InvalidateSaveSlotInfoCache()
+        {
+            _saveSlotInfoCache = null;
+        }
+
+        /// <summary>
+        /// Slot list for the Save/Load screen. Reading and parsing every save file is expensive,
+        /// so it is done once and cached instead of on every frame.
+        /// </summary>
+        internal List<SaveSlotInfo> GetSaveSlotInfosCached()
+        {
+            return _saveSlotInfoCache ??= GetSaveSlotInfos();
         }
 
         internal List<SaveSlotInfo> GetSaveSlotInfos()
@@ -87,11 +128,12 @@ namespace BroadenHorizons
 
         internal SaveSlotInfo GetSaveSlotInfo(int slotIndex)
         {
+            string readablePath = GetReadableSaveSlotPath(slotIndex);
             var info = new SaveSlotInfo
             {
                 SlotIndex = slotIndex,
-                FilePath = GetSaveSlotPath(slotIndex),
-                Exists = File.Exists(GetSaveSlotPath(slotIndex))
+                FilePath = readablePath,
+                Exists = File.Exists(readablePath)
             };
 
             if (!info.Exists)
@@ -128,6 +170,7 @@ namespace BroadenHorizons
                 var state = BuildSaveState();
                 string json = JsonSerializer.Serialize(state, _saveOptions);
                 AtomicWrite(GetSaveSlotPath(slotIndex), json);
+                InvalidateSaveSlotInfoCache();
 
                 _messageManager.Show($"Game saved to slot {slotIndex + 1}.", MessageType.Info, null, "INFO");
             }
@@ -141,7 +184,7 @@ namespace BroadenHorizons
         {
             try
             {
-                string path = GetSaveSlotPath(slotIndex);
+                string path = GetReadableSaveSlotPath(slotIndex);
                 if (!File.Exists(path))
                 {
                     _messageManager.Show("This save slot is empty.", MessageType.Info, null, "INFO");
@@ -182,11 +225,12 @@ namespace BroadenHorizons
             return new GameStateData
             {
                 // Metadata
-                SaveVersion = 3,
+                SaveVersion = CurrentSaveVersion,
                 SavedAtUtc = DateTime.UtcNow,
+                NumPlanets = Settings.NumberOfPlanets,
 
                 // UI / selection
-                Turn = Constants.TURN,
+                Turn = State.Turn,
                 ScrollOffset = ScrollOffset,
                 PosX = PosX,
                 PosY = PosY,
@@ -196,7 +240,7 @@ namespace BroadenHorizons
                 // World
                 Planets = Planets,
                 Units = _unitManager._units,
-                NextID = Constants.NEXT_ID,
+                NextID = State.NextId,
                 TurnActions = new List<TurnAction>(TurnActions ?? new List<TurnAction>()),
                 RegionDatas = RegionDatas,
                 RegionBonusTypes = new List<RegionBonus>(_regionBonusManager.RegionBonusTypes ?? new List<RegionBonus>()),
@@ -221,8 +265,33 @@ namespace BroadenHorizons
         // -----------------------------
         private void RestoreFromSaveState(GameStateData state)
         {
+            if (state.SaveVersion > CurrentSaveVersion)
+                throw new InvalidDataException($"Save version {state.SaveVersion} was created by a newer version of the game.");
+
+            int savedPlanetCount = state.NumPlanets;
+            if (state.SaveVersion < 4 && savedPlanetCount == 0)
+                savedPlanetCount = state.Planets?.Length ?? 0;
+
+            if (state.Planets == null || savedPlanetCount <= 0 || state.Planets.Length != savedPlanetCount)
+                throw new InvalidDataException("The save contains an invalid or inconsistent planet count.");
+
+            if (state.Planets.Any(p => p == null))
+                throw new InvalidDataException("The save contains an empty planet entry.");
+
+            if (state.Techs != null && state.Techs.Count != GameData.Technologies.Count)
+                throw new InvalidDataException("The save was made with a different technology tree and cannot be loaded.");
+
+            if (state.Units != null && state.Units.Any(u => u == null || u.Planet < 0 || u.Planet >= savedPlanetCount))
+                throw new InvalidDataException("The save contains a unit on a planet that does not exist.");
+
+            if (state.Ships != null && state.Ships.Any(s => s == null || s.AssignedPlanet < 0 || s.AssignedPlanet >= savedPlanetCount ||
+                                                         s.TargetPlanet >= savedPlanetCount))
+                throw new InvalidDataException("The save contains a ship that refers to a planet that does not exist.");
+
+            Settings.NumberOfPlanets = savedPlanetCount;
+
             // 1) Restore World Data (Planets, TurnActions, etc. — preserves Name/Dimens/Status)
-            Planets = state.Planets ?? new Planet[Constants.NUM_PLANETS];
+            Planets = state.Planets;
             TurnActions = state.TurnActions ?? new List<TurnAction>();
 
             // 2) Initialize static data (sets HabitatTypes, recreates managers, preserves Planets)
@@ -252,19 +321,31 @@ namespace BroadenHorizons
             }
 
             // 6) UI/Runtime state
-            Constants.TURN = state.Turn;
+            State.Turn = state.Turn;
             ScrollOffset = state.ScrollOffset;
             PosX = state.PosX;
             PosY = state.PosY;
             CurrentPlanet = state.CurrentPlanet;
-            hasRecruitedThisTurn = state.hasRecruitedThisTurn ?? new bool[Constants.NUM_PLANETS];
+            hasRecruitedThisTurn = new bool[Settings.NumberOfPlanets];
+            if (state.hasRecruitedThisTurn != null)
+            {
+                Array.Copy(
+                    state.hasRecruitedThisTurn,
+                    hasRecruitedThisTurn,
+                    Math.Min(state.hasRecruitedThisTurn.Length, hasRecruitedThisTurn.Length));
+            }
 
-            var restoredTechs = (state.Techs ?? GameData.Technologies).ToList();
+            // Never alias the static GameData list: research progress is mutated in place.
+            var restoredTechs = state.Techs != null ? state.Techs.ToList() : CloneTechnologies(GameData.Technologies);
             Techs.Clear();
             Techs.AddRange(restoredTechs);
             _techManager.GlobalScience = state.GlobalScience;
             _techManager.CurrentResearch = state.CurrentResearch;
             _techManager.GlobalHabitatBonuses = state.GlobalHabitatBonuses ?? new List<HabitatBonus>();
+
+            // Cached label sizes and UI selections belong to the previous game
+            _planetNameSizeCache.Clear();
+            _planetScreen.ResetSelection();
 
             // 7) Starfield
             if (state.StarPositions != null && state.StarPositions.Count > 0)
@@ -277,8 +358,8 @@ namespace BroadenHorizons
                 for (int i = 0; i < Constants.NUM_STARS; i++)
                 {
                     StarPositions.Add(new Vector2(
-                        Rand.Next(0, Textures[1].Width),
-                        Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[1].Height)
+                        Rand.Next(0, Textures[TextureId.Galaxy].Width),
+                        Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[TextureId.Galaxy].Height)
                     ));
                 }
             }
@@ -296,12 +377,12 @@ namespace BroadenHorizons
             // 9) Restore ships and units (managers already recreated in InitializeBasicData)
             _shipManager.SetShipsAndId(state.Ships);
             _unitManager.SetUnitsAndId(state.Units);
-            Constants.NEXT_ID = state.NextID;
+            State.NextId = state.NextID;
 
             // 9) Clamp scroll offsets
             ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0,
-                Textures.ContainsKey(1) ? Textures[1].Width - Constants.SCREEN_WIDTH : 0);
-            float maxScrollY = Math.Max(0, (Textures.ContainsKey(1) ? Textures[1].Height : 0) - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
+                Textures.ContainsKey(TextureId.Galaxy) ? Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH : 0);
+            float maxScrollY = Math.Max(0, (Textures.ContainsKey(TextureId.Galaxy) ? Textures[TextureId.Galaxy].Height : 0) - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
             ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, maxScrollY);
             PosX = (int)ScrollOffset.X;
             PosY = (int)ScrollOffset.Y;
@@ -312,6 +393,10 @@ namespace BroadenHorizons
         // -----------------------------
         private static void AtomicWrite(string path, string content)
         {
+            string directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
+
             string temp = path + ".tmp";
             File.WriteAllText(temp, content);
             if (File.Exists(path))

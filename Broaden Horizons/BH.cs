@@ -2,9 +2,6 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended.BitmapFonts;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Diagnostics;
 using BroadenHorizons.Screens;
 
@@ -17,26 +14,6 @@ namespace BroadenHorizons
         public float YC { get; set; }
     }
 
-    public class TurnAction
-    {
-        public int ActionTurn { get; set; }
-        public int TurnFinal { get; set; }
-        public int PlanetCode { get; set; }
-        public int ID { get; set; }
-        public ActionType ActionType { get; set; }
-        public int TargetReg { get; set; } = -1;
-        public int ImprovementIndex { get; set; } = -1;
-    }
-    
-    public enum ActionType
-    {
-        None = 0,
-        Building = 1, // Used for both planet improvements
-        RecruitingUnit = 2, // Used for units
-        MovingOrExploring = 3, // Used for both moving and exploring, since they can happen together
-        BuildingShip = 4 // Used for building ships
-    }
-
     public partial class BH : Game, ISimulationContext
     {
         internal GraphicsDeviceManager _graphics;
@@ -45,7 +22,7 @@ namespace BroadenHorizons
         internal int MouseMapX, MouseMapY;
         internal TopBarRenderer _topBar;
         internal RegionData[] RegionDatas = new RegionData[37];
-        public Planet[] Planets = new Planet[Constants.NUM_PLANETS];
+        public Planet[] Planets = new Planet[GameSettings.DefaultNumberOfPlanets];
         public List<TurnAction> TurnActions = new List<TurnAction>();
         internal List<HabitatType> HabitatTypes = new List<HabitatType>();
         internal List<UnitType> UnitTypes = new List<UnitType>();
@@ -65,11 +42,19 @@ namespace BroadenHorizons
         public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
         public enum SaveLoadMode { Load, Save }
         internal GameState CurrentState = GameState.MainMenu;
+        private GameState _lastUpdateState = GameState.MainMenu;
         internal GameState PrevState = GameState.MainMenu;
         internal SaveLoadMode CurrentSaveLoadMode = SaveLoadMode.Load;
-        internal int CurrentPlanet = -1;
+        // Single sources of truth for the game rules' state (previously mutable statics in Constants)
+        internal GameSettings Settings = new GameSettings();
+        internal RuntimeState State = new RuntimeState { RecruitedThisTurn = new bool[GameSettings.DefaultNumberOfPlanets] };
+        internal int CurrentPlanet
+        {
+            get => State.CurrentPlanet;
+            set => State.CurrentPlanet = value;
+        }
         internal Random Rand = new Random();
-        internal Dictionary<int, Texture2D> Textures = new Dictionary<int, Texture2D>();
+        internal Dictionary<TextureId, Texture2D> Textures = new Dictionary<TextureId, Texture2D>();
         internal BitmapFont _bitmapFont;
         internal BitmapFont _bitmapFontBig;
         internal BitmapFont _bitmapFontTooltip;
@@ -77,14 +62,84 @@ namespace BroadenHorizons
         internal Texture2D _pixel;
         internal Texture2D _logoTexture;
         internal List<Vector2> StarPositions = new List<Vector2>();
-        internal bool[] hasRecruitedThisTurn = new bool[Constants.NUM_PLANETS];
+        internal bool[] hasRecruitedThisTurn
+        {
+            get => State.RecruitedThisTurn;
+            set => State.RecruitedThisTurn = value;
+        }
         internal KeyboardState _prevKeyboard;
         internal MouseState _prevMouse;
         internal Vector2 mousePos;
         internal bool requireMouseRelease = false;
         internal string tooltipText = "";
-        public GameSession Session { get; private set; } = null!;
-        public void ResetForSimulation() { }
+        private GameSession _session;
+
+        // One cached view over the current game. It is rebuilt only when a new game/load replaced
+        // the collections or managers it points to.
+        public GameSession Session
+        {
+            get
+            {
+                if (_session == null || !IsSessionCurrent(_session))
+                    _session = BuildSession();
+                return _session;
+            }
+        }
+
+        private bool IsSessionCurrent(GameSession s) =>
+            ReferenceEquals(s.Settings, Settings) &&
+            ReferenceEquals(s.State, State) &&
+            ReferenceEquals(s.World.Planets, Planets) &&
+            ReferenceEquals(s.World.TurnActions, TurnActions) &&
+            ReferenceEquals(s.World.Technologies, Techs) &&
+            ReferenceEquals(s.World.HabitatTypes, HabitatTypes) &&
+            ReferenceEquals(s.Services.Units, _unitManager) &&
+            ReferenceEquals(s.Services.Ships, _shipManager) &&
+            ReferenceEquals(s.Services.Production, _productionManager) &&
+            ReferenceEquals(s.Services.Technology, _techManager);
+
+        private GameSession BuildSession()
+        {
+            var session = new GameSession
+            {
+                Settings = Settings,
+                State = State,
+                World = new GameWorld
+                {
+                    Planets = Planets,
+                    TurnActions = TurnActions,
+                    Technologies = Techs ?? new List<Tech>(),
+                    HabitatTypes = HabitatTypes,
+                    UnitTypes = UnitTypes,
+                    PlanetImprovements = PlanetImprovements,
+                    ShipTypes = Ships,
+                    Neighbors = Neighbors
+                }
+            };
+
+            session.Services = new GameServices
+            {
+                Production = _productionManager,
+                RegionBonuses = _regionBonusManager,
+                Ships = _shipManager,
+                Technology = _techManager,
+                Units = _unitManager,
+                Events = _eventManager,
+                Messages = _messageManager,
+                EndTurn = _endTurnManager
+            };
+
+            return session;
+        }
+
+        public void ResetForSimulation()
+        {
+            bool hasGame = _unitManager != null && _shipManager != null && _productionManager != null &&
+                           _techManager != null && Planets != null &&
+                           Planets.Any(p => p != null && p.Status == PlanetStatus.Owned);
+            if (!hasGame)
+                NewGame();
+        }
         internal List<Tech> Techs;
         internal PlanetScreen _planetScreen;
         internal GalaxyMapScreen _galaxyMapScreen;
@@ -105,7 +160,7 @@ namespace BroadenHorizons
             _graphics.PreferredBackBufferHeight = Constants.SCREEN_HEIGHT;
             //_graphics.IsFullScreen = true;
 
-            _regionBonusManager = new RegionBonusManager(this, Rand, new List<HabitatType>());
+            _regionBonusManager = new RegionBonusManager(Rand, new List<HabitatType>());
             _planetScreen = new PlanetScreen(this);
             _galaxyMapScreen = new GalaxyMapScreen(this);
             _mainMenuScreen = new MainMenuScreen(this);
@@ -115,8 +170,8 @@ namespace BroadenHorizons
             _preferencesScreen = new PreferencesScreen(this);
             _saveLoadScreen = new SaveLoadScreen(this);
             _messageManager = new MessageManager(this);
-            _endTurnManager = new EndTurnManager(this);
-            _eventManager = new EventManager(this);
+            _endTurnManager = new EndTurnManager(() => Session);
+            _eventManager = new EventManager(() => Session, Rand, GameData.GameEvents);
         }
 
         protected override void Initialize()
@@ -128,60 +183,54 @@ namespace BroadenHorizons
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
 
-            _bitmapFont = BitmapFont.FromFile(GraphicsDevice, "Content/fonts/font.fnt");
-            _bitmapFontMessages = BitmapFont.FromFile(GraphicsDevice, "Content/fonts/fontmsg.fnt");
-            _bitmapFontTooltip = BitmapFont.FromFile(GraphicsDevice, "Content/fonts/fonttooltip.fnt");
-            _bitmapFontBig = BitmapFont.FromFile(GraphicsDevice, "Content/fonts/fontbig.fnt");
+            const string fontDir = "Content/fonts";
+            _bitmapFont = BitmapFont.FromFile(GraphicsDevice, Path.Combine(fontDir, "font.fnt"));
+            _bitmapFontMessages = BitmapFont.FromFile(GraphicsDevice, Path.Combine(fontDir, "fontmsg.fnt"));
+            _bitmapFontTooltip = BitmapFont.FromFile(GraphicsDevice, Path.Combine(fontDir, "fonttooltip.fnt"));
+            _bitmapFontBig = BitmapFont.FromFile(GraphicsDevice, Path.Combine(fontDir, "fontbig.fnt"));
 
             _pixel = new Texture2D(GraphicsDevice, 1, 1);
             _pixel.SetData([Color.White]);
 
-            _logoTexture = Content.Load<Texture2D>("images/logoBH");
-            Textures[1] = Content.Load<Texture2D>("images/Galaxy");
-            Textures[2] = Content.Load<Texture2D>("images/planet_transp");
-            Textures[5] = Content.Load<Texture2D>("images/Unexplored");
-            Textures[6] = Content.Load<Texture2D>("images/Food");
-            Textures[7] = Content.Load<Texture2D>("images/Materials");
-            Textures[8] = Content.Load<Texture2D>("images/Science");
-            Textures[9] = Content.Load<Texture2D>("images/Energy");
+            _logoTexture = Content.Load<Texture2D>("images/LogoBH");
+            Textures[TextureId.Galaxy] = Content.Load<Texture2D>("images/Galaxy");
+            Textures[TextureId.Planet] = Content.Load<Texture2D>("images/planet_transp");
+            Textures[TextureId.Unexplored] = Content.Load<Texture2D>("images/Unexplored");
+            Textures[TextureId.Food] = Content.Load<Texture2D>("images/Food");
+            Textures[TextureId.Materials] = Content.Load<Texture2D>("images/Materials");
+            Textures[TextureId.Science] = Content.Load<Texture2D>("images/Science");
+            Textures[TextureId.Energy] = Content.Load<Texture2D>("images/Energy");
 
-            Textures[10] = Content.Load<Texture2D>("images/City");
-            Textures[11] = Content.Load<Texture2D>("images/Forest");
-            Textures[12] = Content.Load<Texture2D>("images/Ocean");
-            Textures[13] = Content.Load<Texture2D>("images/Mountains");
-            Textures[14] = Content.Load<Texture2D>("images/Prairie");
-            Textures[15] = Content.Load<Texture2D>("images/Valley");
-            Textures[16] = Content.Load<Texture2D>("images/Desert");
-            Textures[17] = Content.Load<Texture2D>("images/Ruins");
-            Textures[18] = Content.Load<Texture2D>("images/Volcano");
-            Textures[19] = Content.Load<Texture2D>("images/Arctic");
+            Textures[TextureId.City] = Content.Load<Texture2D>("images/City");
+            Textures[TextureId.Forest] = Content.Load<Texture2D>("images/Forest");
+            Textures[TextureId.Ocean] = Content.Load<Texture2D>("images/Ocean");
+            Textures[TextureId.Mountains] = Content.Load<Texture2D>("images/Mountains");
+            Textures[TextureId.Prairie] = Content.Load<Texture2D>("images/Prairie");
+            Textures[TextureId.Valley] = Content.Load<Texture2D>("images/Valley");
+            Textures[TextureId.Desert] = Content.Load<Texture2D>("images/Desert");
+            Textures[TextureId.Ruins] = Content.Load<Texture2D>("images/Ruins");
+            Textures[TextureId.Volcano] = Content.Load<Texture2D>("images/Volcano");
+            Textures[TextureId.Arctic] = Content.Load<Texture2D>("images/Arctic");
 
-            Textures[30] = Content.Load<Texture2D>("images/Explorer");
-            Textures[31] = Content.Load<Texture2D>("images/Farmer");
-            Textures[32] = Content.Load<Texture2D>("images/Miner");
-            Textures[33] = Content.Load<Texture2D>("images/Scientist");
-            Textures[34] = Content.Load<Texture2D>("images/Builder");
-            Textures[35] = Content.Load<Texture2D>("images/Harvester");
-            Textures[36] = Content.Load<Texture2D>("images/Fisher");
+            Textures[TextureId.Explorer] = Content.Load<Texture2D>("images/Explorer");
+            Textures[TextureId.Farmer] = Content.Load<Texture2D>("images/Farmer");
+            Textures[TextureId.Miner] = Content.Load<Texture2D>("images/Miner");
+            Textures[TextureId.Scientist] = Content.Load<Texture2D>("images/Scientist");
+            Textures[TextureId.Builder] = Content.Load<Texture2D>("images/Builder");
+            Textures[TextureId.Harvester] = Content.Load<Texture2D>("images/Harvester");
+            Textures[TextureId.Fisher] = Content.Load<Texture2D>("images/Fisher");
 
-            for (int i = 40; i <= 50; i++)
+            for (int i = (int)TextureId.Resource1; i <= (int)TextureId.Resource11; i++)
             {
-                try
-                {
-                    string textureName = $"images/Resource{i - 39}";
-                    Textures[i] = Content.Load<Texture2D>(textureName);
-                }
-                catch
-                {
-                    Textures[i] = _regionBonusManager.CreateRegionBonusCircleTexture(i, GraphicsDevice);
-                }
+                TextureId textureId = (TextureId)i;
+                Textures[textureId] = _regionBonusManager.CreateRegionBonusCircleTexture(textureId, GraphicsDevice);
             }
 
             // Load ship textures
-            Textures.Add(61, Content.Load<Texture2D>("images/Probe")); // Explorer ship
-            Textures.Add(62, Content.Load<Texture2D>("images/ColonyShip")); // Colony ship
-            Textures.Add(63, Content.Load<Texture2D>("images/Freighter")); // Freighter
-            Textures.Add(64, Content.Load<Texture2D>("images/Farmer")); // Terraformer
+            Textures.Add(TextureId.Probe, Content.Load<Texture2D>("images/Probe")); // Explorer ship
+            Textures.Add(TextureId.ColonyShip, Content.Load<Texture2D>("images/ColonyShip")); // Colony ship
+            Textures.Add(TextureId.Freighter, Content.Load<Texture2D>("images/Freighter")); // Freighter
+            Textures.Add(TextureId.Terraformer, Content.Load<Texture2D>("images/Farmer")); // Terraformer
 
             _topBar = new TopBarRenderer(_bitmapFont, Textures, _pixel);
         }
@@ -203,14 +252,15 @@ namespace BroadenHorizons
             GameData.AssignTechPositions();
             Techs = CloneTechnologies(GameData.Technologies);
 
-            if (Planets == null || Planets.Length != Constants.NUM_PLANETS)
+            if (Planets == null || Planets.Length != Settings.NumberOfPlanets)
             {
-                Planets = new Planet[Constants.NUM_PLANETS];
+                Planets = new Planet[Settings.NumberOfPlanets];
             }
 
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            for (int i = 0; i < Settings.NumberOfPlanets; i++)
             {
-                if (Planets[i] == null)
+                // On a reset, always start from a brand-new planet so no data from a previous game survives.
+                if (Planets[i] == null || resetPlanetData)
                     Planets[i] = new Planet();
 
                 if (resetPlanetData)
@@ -252,10 +302,10 @@ namespace BroadenHorizons
                 RegionDatas[i] = new RegionData();
 
             _regionBonusManager.UpdateHabitats(HabitatTypes);
-            _unitManager = new UnitManager(this, UnitTypes);
-            _shipManager = new ShipManager(TurnActions, Planets, Techs, _messageManager);
+            _unitManager = new UnitManager(Planets, TurnActions, State, UnitTypes);
+            _shipManager = new ShipManager(TurnActions, Planets, Techs, _messageManager, State);
             _productionManager = new ProductionManager(Planets, HabitatTypes, UnitTypes, PlanetImprovements, _regionBonusManager, _unitManager, _shipManager, Techs);
-            _techManager = new TechManager(Techs, Constants.STARTING_SCIENCE, _messageManager, HabitatTypes);
+            _techManager = new TechManager(Techs, Settings.StartingScience, _messageManager, HabitatTypes);
         }
 
         internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)
@@ -302,23 +352,54 @@ namespace BroadenHorizons
             PlanetNames.Clear();
         }
 
-        internal void NewGame()
+        /// <summary>
+        /// Starts a new game. Returns false (leaving the current game untouched) if the galaxy could not be generated.
+        /// </summary>
+        internal bool NewGame()
         {
+            var galaxyTexture = Textures[TextureId.Galaxy];
+
+            // Placement is random and can occasionally fail: retry a few times before giving up.
+            List<Vector2> points = null;
+            for (int attempt = 0; attempt < 25; attempt++)
+            {
+                points = PlanetGenerator.GenerateSpacedPoints(
+                    galaxyTexture.Width, galaxyTexture.Height,
+                    Constants.MIN_PLANET_DISTANCE, Settings.NumberOfPlanets,
+                    Constants.MAX_PLANET_ATTEMPTS, Rand);
+                if (points.Count == Settings.NumberOfPlanets)
+                    break;
+            }
+
+            if (points == null || points.Count != Settings.NumberOfPlanets)
+            {
+                Debug.WriteLine($"Only {points?.Count ?? 0} planets were generated (out of {Settings.NumberOfPlanets}).");
+                _messageManager.Show(
+                    $"Could not place all {Settings.NumberOfPlanets} planets. Try choosing fewer planets.",
+                    MessageType.Info,
+                    null,
+                    "GALAXY GENERATION FAILED");
+                return false;
+            }
+
             // One authoritative init for new session
             InitializeData();
 
             // Reset UI/runtime flags
-            Constants.TURN = 1;
+            State.Turn = 1;
+            State.NextId = 0;
+            _planetScreen.ResetSelection();
             ScrollOffset = Vector2.Zero;
             PosX = 0; PosY = 0;
             CurrentPlanet = -1;
 
             // World defaults not done by InitializeData:
-            hasRecruitedThisTurn = new bool[Constants.NUM_PLANETS];
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            hasRecruitedThisTurn = new bool[Settings.NumberOfPlanets];
+            for (int i = 0; i < Settings.NumberOfPlanets; i++)
             {
                 hasRecruitedThisTurn[i] = false;
-                if (i != 0) Planets[i].Status = PlanetStatus.Unexplored; /*TEMPORARY
+                if (i != 0) Planets[i].Status = PlanetStatus.Unexplored;
+                /*TEMPORARY
                 if (i >= 4)
                     Planets[i].Status = PlanetStatus.Unexplored;
                 else
@@ -327,9 +408,9 @@ namespace BroadenHorizons
                 {
                     Planets[i].Status = PlanetStatus.Owned;
                     Planets[i].Habitat[0] = 0;
-                    Planets[i].Food = Constants.STARTING_FOOD;
-                    Planets[i].Mat = Constants.STARTING_MATERIALS;
-                    Planets[i].Energy = Constants.STARTING_ENERGY;
+                    Planets[i].Food = Settings.StartingFood;
+                    Planets[i].Mat = Settings.StartingMaterials;
+                    Planets[i].Energy = Settings.StartingEnergy;
                     Planets[i].Population = Constants.STARTING_POPULATION;
                     Planets[i].HabitatPopulated[0] = true;
                 }*/
@@ -340,34 +421,23 @@ namespace BroadenHorizons
             for (int i = 0; i < Constants.NUM_STARS; i++)
             {
                 StarPositions.Add(new Vector2(
-                    Rand.Next(0, Textures[1].Width),
-                    Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[1].Height)
+                    Rand.Next(0, Textures[TextureId.Galaxy].Width),
+                    Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[TextureId.Galaxy].Height)
                 ));
             }
 
             // Planets
-            var galaxyTexture = Textures[1];
-            var points = PlanetGenerator.GenerateSpacedPoints(
-                galaxyTexture.Width, galaxyTexture.Height,
-                Constants.MIN_PLANET_DISTANCE, Constants.NUM_PLANETS,
-                Constants.MAX_PLANET_ATTEMPTS, Rand);
-
             for (int i = 0; i < points.Count; i++)
             {
                 PlanetGenerator.CreatePlanet(
                     Planets[i], (int)points[i].X, (int)points[i].Y,
                     PlanetNames, HabitatTypes, Neighbors, Rand,
-                    _regionBonusManager, i == 0);
-            }
-
-            if (points.Count < Constants.NUM_PLANETS)
-            {
-                Debug.WriteLine($"Only {points.Count} planets were generated (out of {Constants.NUM_PLANETS}).");
+                    _regionBonusManager, Settings, i == 0);
             }
 
             // Cache planet name sizes once per new game
             _planetNameSizeCache.Clear();
-            for (int i = 0; i < Constants.NUM_PLANETS && i < Planets.Length; i++)
+            for (int i = 0; i < Settings.NumberOfPlanets && i < Planets.Length; i++)
             {
                 if (!string.IsNullOrEmpty(Planets[i].Name))
                 {
@@ -388,16 +458,25 @@ namespace BroadenHorizons
                 Planets[0].XPos - Constants.SCREEN_WIDTH / 2f,
                 Planets[0].YPos - Constants.SCREEN_HEIGHT / 2f
             );
-            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0, Textures[1].Width - Constants.SCREEN_WIDTH);
-            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Textures[1].Height - Constants.SCREEN_HEIGHT);
+            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0, Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH);
+            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Textures[TextureId.Galaxy].Height - Constants.SCREEN_HEIGHT);
             PosX = (int)ScrollOffset.X;
             PosY = (int)ScrollOffset.Y;
 
             CurrentState = GameState.GalaxyMap;
+            return true;
         }
 
         protected override void Update(GameTime gameTime)
         {
+            if (CurrentState != _lastUpdateState)
+            {
+                // The save list is cached while a screen is open; refresh it whenever the slot screen is entered.
+                if (CurrentState == GameState.SaveLoadScreen)
+                    InvalidateSaveSlotInfoCache();
+                _lastUpdateState = CurrentState;
+            }
+
             if (IsActive)
             {
                 var keyboard = Keyboard.GetState();
@@ -459,6 +538,21 @@ namespace BroadenHorizons
 
         protected override void Draw(GameTime gameTime)
         {
+            // Production totals are requested many times per frame by the top bar/tooltips; cache them for the frame.
+            _productionManager?.BeginFrameCache();
+            try
+            {
+                DrawCurrentScreen(gameTime);
+            }
+            finally
+            {
+                _productionManager?.EndFrameCache();
+            }
+            base.Draw(gameTime);
+        }
+
+        private void DrawCurrentScreen(GameTime gameTime)
+        {
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
             if (CurrentState == GameState.PlanetScreen)
             {
@@ -494,8 +588,7 @@ namespace BroadenHorizons
             }
             _messageManager.Draw(_spriteBatch, _pixel, _bitmapFontMessages, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT, graphicsDevice: GraphicsDevice);
             _spriteBatch.End();
-            base.Draw(gameTime);
         }
-
     }
 }
+

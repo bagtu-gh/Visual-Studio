@@ -66,14 +66,15 @@ namespace BroadenHorizons
         {
             var bonuses = new List<string>();
             var tech = GameData.Technologies.FirstOrDefault(t => t.ID == techID);
+            if (tech == null) return "";
             foreach (var bonus in tech.BonusUnlocks)
             {
-                var bonusDesc = "";
-                if (bonus.FoodProd > 0) bonusDesc += $"{bonus.FoodProd} Extra Food";
-                if (bonus.MatProd > 0) bonusDesc += $"{bonus.MatProd} Extra Materials";
-                if (bonus.SciProd > 0) bonusDesc += $"{bonus.SciProd} Extra Science";
-                if (bonus.EnergyProd > 0) bonusDesc += $"{bonus.EnergyProd} Extra Energy";
-                bonuses.Add($"{bonus.Habitat}: {bonusDesc}");
+                var parts = new List<string>();
+                if (bonus.FoodProd > 0) parts.Add($"{bonus.FoodProd} Extra Food");
+                if (bonus.MatProd > 0) parts.Add($"{bonus.MatProd} Extra Materials");
+                if (bonus.SciProd > 0) parts.Add($"{bonus.SciProd} Extra Science");
+                if (bonus.EnergyProd > 0) parts.Add($"{bonus.EnergyProd} Extra Energy");
+                bonuses.Add($"{bonus.Habitat}: {string.Join(", ", parts)}");
             }
             return bonuses.Count > 0 ? $"\nBonuses: {string.Join(", ", bonuses)}" : "";
         }
@@ -81,7 +82,7 @@ namespace BroadenHorizons
     }
     public struct HabitatBonus
     {
-        public string Habitat { get; set; }
+        public HabitatTypeEnum Habitat { get; set; }
         public int FoodProd { get; set; }
         public int MatProd { get; set; }
         public int SciProd { get; set; }

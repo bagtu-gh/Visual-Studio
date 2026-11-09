@@ -130,11 +130,17 @@ namespace BroadenHorizons
             }
 
             selectionSelectability = selectability ?? Enumerable.Repeat(true, options.Count).ToList();
-            int falseCount = selectionSelectability.Count(item => item == false);
 
-            string messageText = "Press A-" +
-                                 Convert.ToChar('A' + Math.Min(25, options.Count - 1 - falseCount)) +
-                                 " or click an option, Escape to cancel\n\n";
+            int lastSelectable = -1;
+            for (int i = 0; i < options.Count && i < selectionSelectability.Count; i++)
+            {
+                if (selectionSelectability[i])
+                    lastSelectable = i;
+            }
+
+            string messageText = lastSelectable >= 0
+                ? "Press A-" + (char)('A' + Math.Min(25, lastSelectable)) + " or click an option, Escape to cancel\n\n"
+                : "No option can be selected right now, press Escape to cancel\n\n";
 
             for (int i = 0; i < options.Count; i++)
             {
@@ -238,9 +244,6 @@ namespace BroadenHorizons
                 cargoFood = cargoMat = cargoMaxFood = cargoMaxMat = cargoCapacity = cargoSelectedRow = 0;
             }
 
-            OnResult?.Invoke(result);
-            OnResult = null;
-
             _roundedDialogTexture?.Dispose();
             _roundedDialogTexture = null;
 
@@ -248,6 +251,12 @@ namespace BroadenHorizons
             _titleBarTexture = null;
             _titleBarTextureWidth = 0;
             _titleBarTextureHeight = 0;
+
+            // Detach the callback before invoking it: it may call Show() to open a follow-up dialog,
+            // and that dialog's own callback must not be wiped afterwards.
+            Action<bool> callback = OnResult;
+            OnResult = null;
+            callback?.Invoke(result);
         }
 
         private Texture2D CreateDialogRoundedTexture(int width, int height)
@@ -798,7 +807,7 @@ namespace BroadenHorizons
 
             // Text with scissor
             spriteBatch.End();
-            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, new RasterizerState() { ScissorTestEnable = true });
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, UIHelpers.ScissorRasterizerState);
             graphicsDevice.ScissorRectangle = contentRect;
 
             if (lines != null && lineSizes != null)

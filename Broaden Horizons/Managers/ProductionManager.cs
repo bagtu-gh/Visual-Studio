@@ -8,7 +8,7 @@ namespace BroadenHorizons
     {
         private Planet[] _planets;
         private List<HabitatType> _habitatTypes;
-        private List<UnitType> _unitTypes;
+        private IReadOnlyDictionary<UnitTypeEnum, UnitType> _unitTypesByType;
         private List<PlanetImprovement> _planetImprovements;
         private RegionBonusManager _regionBonusManager;
         private UnitManager _unitManager;
@@ -27,7 +27,7 @@ namespace BroadenHorizons
         {
             _planets = planets;
             _habitatTypes = habitatTypes;
-            _unitTypes = unitTypes;
+            _unitTypesByType = unitTypes.ToDictionary(unitType => unitType.Type);
             _planetImprovements = planetImprovements;
             _regionBonusManager = regionBonusManager;
             _unitManager = unitManager;
@@ -35,21 +35,37 @@ namespace BroadenHorizons
             _techs = techs;
         }
 
+        // Optional cache that is only enabled while a frame is being drawn (nothing mutates the game then).
+        private Dictionary<int, ProductionBreakdown> _frameCache;
+
+        public void BeginFrameCache() => _frameCache = new Dictionary<int, ProductionBreakdown>();
+
+        public void EndFrameCache() => _frameCache = null;
+
         /// <summary>
         /// Calculates total production for a planet, including maintenance costs.
+        /// Callers must treat the returned object as read-only while the frame cache is active.
         /// </summary>
         public ProductionBreakdown CalculateProduction(int planetIndex)
         {
-            var result = AggregatePlanetProduction(planetIndex);
+            if (_frameCache != null && _frameCache.TryGetValue(planetIndex, out ProductionBreakdown cached))
+                return cached;
 
-            // Initialize breakdown list if null (safety)
-            if (result.BreakdownText == null) result.BreakdownText = new List<string>();
+            ProductionBreakdown computed = ComputeProduction(planetIndex);
+            if (_frameCache != null)
+                _frameCache[planetIndex] = computed;
+            return computed;
+        }
+
+        private ProductionBreakdown ComputeProduction(int planetIndex)
+        {
+            var result = AggregatePlanetProduction(planetIndex);
 
             int populationFoodConsumption = CalculatePopulationFoodConsumption(planetIndex);
             if (populationFoodConsumption > 0)
             {
                 result.Food -= populationFoodConsumption;
-                result.BreakdownText.Add(
+                result.AddLine(ResourceType.Food,
                     $"Population Consumption ({_planets[planetIndex].Population} Pop): -{populationFoodConsumption} Food");
             }
 
@@ -58,14 +74,14 @@ namespace BroadenHorizons
             {
                 if (unit.Status != UnitStatus.InImprovement) // only active units count toward maintenance here
                 {
-                    int foodMaint = _unitTypes[unit.Type.GetHashCode()].FoodMaint;
-                    int matMaint = _unitTypes[unit.Type.GetHashCode()].MatMaint;
+                    int foodMaint = _unitTypesByType[unit.Type].FoodMaint;
+                    int matMaint = _unitTypesByType[unit.Type].MatMaint;
 
                     result.Food -= foodMaint;
                     result.Materials -= matMaint;
 
-                    if (foodMaint != 0) result.BreakdownText.Add($"{unit.Name} Maintenance: -{foodMaint} Food");
-                    if (matMaint != 0) result.BreakdownText.Add($"{unit.Name} Maintenance: -{matMaint} Materials");
+                    if (foodMaint != 0) result.AddLine(ResourceType.Food, $"{unit.Name} Maintenance: -{foodMaint} Food");
+                    if (matMaint != 0) result.AddLine(ResourceType.Materials, $"{unit.Name} Maintenance: -{matMaint} Materials");
                 }
             }
 
@@ -73,13 +89,13 @@ namespace BroadenHorizons
             foreach (var ship in _shipManager.GetShipsOnPlanet(planetIndex))
             {
                 if (ship.Status == ShipStatus.UnderConstruction) continue; // skip maintenance for ships that are still being built
-                var st = GameData.ShipTypes[ship.TypeIndex.GetHashCode()];
+                var st = GameData.ShipTypesByType[ship.TypeIndex];
                 int maint = st.MaintCost;
                 if (maint != 0)
                 {
                     result.Materials -= maint;
                     string shipLabel = !string.IsNullOrEmpty(ship.Name) ? ship.Name : st.Name;
-                    result.BreakdownText.Add($"{shipLabel} Maintenance: -{maint} Materials");
+                    result.AddLine(ResourceType.Materials, $"{shipLabel} Maintenance: -{maint} Materials");
                 }
             }
 
@@ -129,7 +145,7 @@ namespace BroadenHorizons
 
                     foreach (var bonus in tech.BonusUnlocks)
                     {
-                        if (bonus.Habitat == habitat.Name)
+                        if (bonus.Habitat == habitat.Type)
                         {
                             modFood += bonus.FoodProd;
                             modMat += bonus.MatProd;
@@ -155,10 +171,10 @@ namespace BroadenHorizons
                         var occupiedUnit = _unitManager.GetUnitById(occupiedUnitId);
                         if (occupiedUnit != null)
                         {
-                            int unitTypeIndex = occupiedUnit.Type.GetHashCode();
-                            modFood += _unitTypes[unitTypeIndex].ExtraFoodProd;
-                            modMat += _unitTypes[unitTypeIndex].ExtraMatProd;
-                            modSci += _unitTypes[unitTypeIndex].ExtraSciProd;
+                            UnitType unitType = _unitTypesByType[occupiedUnit.Type];
+                            modFood += unitType.ExtraFoodProd;
+                            modMat += unitType.ExtraMatProd;
+                            modSci += unitType.ExtraSciProd;
                         }
                     }
                 }
@@ -168,17 +184,17 @@ namespace BroadenHorizons
                 result.Science += baseSci + modSci;
                 result.Energy += baseEng + modEng;
 
-                var baseFoodLine = FormatResourceLine("Food", habitat.Name, t, baseFood, modFood);
-                if (baseFoodLine != null) result.BreakdownText.Add(baseFoodLine);
+                var baseFoodLine = FormatResourceLine(ResourceType.Food, habitat.Name, t, baseFood, modFood);
+                if (baseFoodLine != null) result.AddLine(ResourceType.Food, baseFoodLine);
 
-                var baseMatLine = FormatResourceLine("Materials", habitat.Name, t, baseMat, modMat);
-                if (baseMatLine != null) result.BreakdownText.Add(baseMatLine);
+                var baseMatLine = FormatResourceLine(ResourceType.Materials, habitat.Name, t, baseMat, modMat);
+                if (baseMatLine != null) result.AddLine(ResourceType.Materials, baseMatLine);
 
-                var baseSciLine = FormatResourceLine("Science", habitat.Name, t, baseSci, modSci);
-                if (baseSciLine != null) result.BreakdownText.Add(baseSciLine);
+                var baseSciLine = FormatResourceLine(ResourceType.Science, habitat.Name, t, baseSci, modSci);
+                if (baseSciLine != null) result.AddLine(ResourceType.Science, baseSciLine);
 
-                var baseEngLine = FormatResourceLine("Energy", habitat.Name, t, baseEng, modEng);
-                if (baseEngLine != null) result.BreakdownText.Add(baseEngLine);
+                var baseEngLine = FormatResourceLine(ResourceType.Energy, habitat.Name, t, baseEng, modEng);
+                if (baseEngLine != null) result.AddLine(ResourceType.Energy, baseEngLine);
             }
 
             // Apply non-maintenance region bonuses that are implemented by RegionBonusManager
@@ -188,7 +204,7 @@ namespace BroadenHorizons
         }
 
         // Helper function to format the resource line
-        private static string FormatResourceLine(string resourceName, string habitatName, int region, int baseAmount, int modAmount)
+        private static string FormatResourceLine(ResourceType resourceName, string habitatName, int region, int baseAmount, int modAmount)
         {
             if (baseAmount == 0 && modAmount == 0)
                 return null;
@@ -204,60 +220,45 @@ namespace BroadenHorizons
                 return $"{habitatName} (Region {region}): {modStr} {resourceName}";
         }
 
-        /// <summary>
-        /// Calculates production for a specific resource type for one planet or globally.
-        /// planetIndex = -1 calculates global production.
-        /// </summary>
-        public string CalculateProductionTurn(int planetIndex, string productionType)
+        public int CalculateProduction(int planetIndex, ResourceType resourceType)
         {
             if (planetIndex == -1)
             {
                 int total = 0;
-                for (int i = 0; i < Constants.NUM_PLANETS; i++)
+                for (int i = 0; i < _planets.Length; i++)
                 {
-                    if (_planets[i].Status == PlanetStatus.Owned)
-                    {
-                        var rb = CalculateProduction(i);
-                        switch (productionType)
-                        {
-                            case "Food": total += rb.Food; break;
-                            case "Materials": total += rb.Materials; break;
-                            case "Science": total += rb.Science; break;
-                            case "Energy": total += rb.Energy; break;
-                        }
-                    }
+                    if (_planets[i] != null && _planets[i].Status == PlanetStatus.Owned)
+                        total += GetResourceAmount(CalculateProduction(i), resourceType);
                 }
-                return Functions.GetSignedValue(total);
+                return total;
             }
-            else
+
+            return GetResourceAmount(CalculateProduction(planetIndex), resourceType);
+        }
+
+        private static int GetResourceAmount(ProductionBreakdown production, ResourceType resourceType)
+        {
+            return resourceType switch
             {
-                var rb = CalculateProduction(planetIndex);
-                switch (productionType)
-                {
-                    case "Food": return Functions.GetSignedValue(rb.Food);
-                    case "Materials": return Functions.GetSignedValue(rb.Materials);
-                    case "Science": return Functions.GetSignedValue(rb.Science);
-                    case "Energy": return Functions.GetSignedValue(rb.Energy);
-                    default: return "0";
-                }
-            }
+                ResourceType.Food => production.Food,
+                ResourceType.Materials => production.Materials,
+                ResourceType.Science => production.Science,
+                ResourceType.Energy => production.Energy,
+                _ => 0
+            };
         }
 
         /// <summary>
         /// Gets a tooltip showing production breakdown for a specific resource type.
         /// </summary>
-        public string GetProductionTooltip(int planetIndex, string productionType)
+        public string GetProductionTooltip(int planetIndex, ResourceType productionType)
         {
             var production = CalculateProduction(planetIndex);
-            int total = productionType switch
-            {
-                "Food" => production.Food,
-                "Materials" => production.Materials,
-                "Science" => production.Science,
-                "Energy" => production.Energy,
-                _ => 0
-            };
-            var relevantLines = production.BreakdownText.Where(line => line.Contains(productionType)).ToList();
+            int total = GetResourceAmount(production, productionType);
+            var relevantLines = production.Lines
+                .Where(line => line.Resource == productionType)
+                .Select(line => line.Text)
+                .ToList();
             relevantLines.Add($"Total {productionType} per Turn: {Functions.GetSignedValue(total)}");
             return $"{productionType}:\n" + string.Join("\n", relevantLines);
         }
@@ -284,7 +285,7 @@ namespace BroadenHorizons
 
                 foreach (var bonus in tech.BonusUnlocks)
                 {
-                    if (bonus.Habitat == habitat.Name)
+                    if (bonus.Habitat == habitat.Type)
                     {
                         if (bonus.FoodProd != 0)
                             tooltipLines.Add($"  Tech Bonus Food: {Functions.GetSignedValue(bonus.FoodProd)}");
@@ -330,12 +331,12 @@ namespace BroadenHorizons
                     var occupiedUnit = _unitManager.GetUnitById(occupiedUnitId);
                     if (occupiedUnit != null)
                     {
-                        int unitTypeIndex = occupiedUnit.Type.GetHashCode();
-                        tooltipLines.Add($"Occupied by: {occupiedUnit.Name} ({_unitTypes[unitTypeIndex].Name})");
+                        UnitType unitType = _unitTypesByType[occupiedUnit.Type];
+                        tooltipLines.Add($"Occupied by: {occupiedUnit.Name} ({unitType.Name})");
                         tooltipLines.Add($"Extra Production:");
-                        tooltipLines.Add($"  Food: {Functions.GetSignedValue(_unitTypes[unitTypeIndex].ExtraFoodProd)}");
-                        tooltipLines.Add($"  Materials: {Functions.GetSignedValue(_unitTypes[unitTypeIndex].ExtraMatProd)}");
-                        tooltipLines.Add($"  Science: {Functions.GetSignedValue(_unitTypes[unitTypeIndex].ExtraSciProd)}");
+                        tooltipLines.Add($"  Food: {Functions.GetSignedValue(unitType.ExtraFoodProd)}");
+                        tooltipLines.Add($"  Materials: {Functions.GetSignedValue(unitType.ExtraMatProd)}");
+                        tooltipLines.Add($"  Science: {Functions.GetSignedValue(unitType.ExtraSciProd)}");
                     }
                 }
             }
@@ -350,26 +351,25 @@ namespace BroadenHorizons
         /// <summary>
         /// Gets a global production tooltip showing all owned planets' production.
         /// </summary>
-        public string BuildGlobalProductionTooltip(string productionType)
+        public string BuildGlobalProductionTooltip(ResourceType productionType)
         {
             var sb = new System.Text.StringBuilder();
             sb.AppendLine($"{productionType} (per Turn):");
 
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            for (int i = 0; i < _planets.Length; i++)
             {
-                if (_planets[i].Status != PlanetStatus.Owned) continue;
+                if (_planets[i] == null || _planets[i].Status != PlanetStatus.Owned) continue;
 
                 int total = productionType switch
                 {
-                    "Food" => _planets[i].Food,
-                    "Materials" => _planets[i].Mat,
-                    "Science" => 0,
-                    "Energy" => _planets[i].Energy,
+                    ResourceType.Food => _planets[i].Food,
+                    ResourceType.Materials => _planets[i].Mat,
+                    ResourceType.Energy => _planets[i].Energy,
                     _ => 0
                 };
-                string delta = CalculateProductionTurn(i, productionType); // returns signed string
+                string delta = Functions.GetSignedValue(CalculateProduction(i, productionType));
 
-                if (productionType == "Science")
+                if (productionType == ResourceType.Science)
                 {
                     sb.AppendLine($"{_planets[i].Name}: {delta}");
                 }

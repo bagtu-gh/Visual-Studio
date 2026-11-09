@@ -1,15 +1,14 @@
-using System.Collections.Generic;
-
 namespace BroadenHorizons
 {
     public sealed class GameWorld
     {
-        public Planet[] Planets { get; set; } = [];
-        public List<TurnAction> TurnActions { get; set; } = [];
-        public List<Tech> Technologies { get; set; } = [];
-        public List<HabitatType> HabitatTypes { get; set; } = [];
-        public List<UnitType> UnitTypes { get; set; } = [];
-        public List<PlanetImprovement> PlanetImprovements { get; set; } = [];
-        public int[] Neighbors { get; set; } = [];
+        public required Planet[] Planets { get; init; }
+        public required List<TurnAction> TurnActions { get; init; }
+        public required List<Tech> Technologies { get; init; }
+        public required List<HabitatType> HabitatTypes { get; init; }
+        public required List<UnitType> UnitTypes { get; init; }
+        public required List<PlanetImprovement> PlanetImprovements { get; init; }
+        public required List<ShipType> ShipTypes { get; init; }
+        public required int[] Neighbors { get; init; }
     }
 }

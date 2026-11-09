@@ -1,0 +1,69 @@
+using System;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace BroadenHorizons
+{
+    [JsonConverter(typeof(TextureIdJsonConverter))]
+    public enum TextureId
+    {
+        Galaxy = 1,
+        Planet = 2,
+        Unexplored = 5,
+        Food = 6,
+        Materials = 7,
+        Science = 8,
+        Energy = 9,
+        City = 10,
+        Forest = 11,
+        Ocean = 12,
+        Mountains = 13,
+        Prairie = 14,
+        Valley = 15,
+        Desert = 16,
+        Ruins = 17,
+        Volcano = 18,
+        Arctic = 19,
+        Explorer = 30,
+        Farmer = 31,
+        Miner = 32,
+        Scientist = 33,
+        Builder = 34,
+        Harvester = 35,
+        Fisher = 36,
+        Resource1 = 40,
+        Resource2 = 41,
+        Resource3 = 42,
+        Resource4 = 43,
+        Resource5 = 44,
+        Resource6 = 45,
+        Resource7 = 46,
+        Resource8 = 47,
+        Resource9 = 48,
+        Resource10 = 49,
+        Resource11 = 50,
+        Probe = 61,
+        ColonyShip = 62,
+        Freighter = 63,
+        Terraformer = 64
+    }
+
+    public sealed class TextureIdJsonConverter : JsonConverter<TextureId>
+    {
+        public override TextureId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType == JsonTokenType.Number)
+                return (TextureId)reader.GetInt32();
+
+            if (reader.TokenType == JsonTokenType.String && Enum.TryParse(reader.GetString(), out TextureId textureId))
+                return textureId;
+
+            throw new JsonException("A texture ID must be an integer or a valid texture name.");
+        }
+
+        public override void Write(Utf8JsonWriter writer, TextureId value, JsonSerializerOptions options)
+        {
+            writer.WriteNumberValue((int)value);
+        }
+    }
+}

@@ -22,7 +22,7 @@ namespace BroadenHorizons
         public int ExtraFoodProd { get; set; } = 0;
         public int ExtraMatProd { get; set; } = 0;
         public int ExtraSciProd { get; set; } = 0;
-        public int TextureId { get; set; }
+        public TextureId TextureId { get; set; }
         public int RecruitTurns { get; set; }
         public int RequiredTech { get; set; }
     }

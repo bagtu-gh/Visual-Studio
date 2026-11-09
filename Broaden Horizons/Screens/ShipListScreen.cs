@@ -63,7 +63,7 @@ namespace BroadenHorizons.Screens
 
             // Top Bar
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global,
-                Constants.TURN, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProductionTurn);
+                _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             // Title
             string title = "FLEET OVERVIEW";
@@ -99,7 +99,7 @@ namespace BroadenHorizons.Screens
             // End current batch and start clipped batch
             _game._spriteBatch.End();
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
-                null, new RasterizerState { ScissorTestEnable = true });
+                null, UIHelpers.ScissorRasterizerState);
 
             _game.GraphicsDevice.ScissorRectangle = scissorRect;
 
@@ -111,7 +111,7 @@ namespace BroadenHorizons.Screens
                 if (rowY > Constants.SCREEN_HEIGHT) break;
 
                 var ship = ships[i];
-                var shipType = GameData.ShipTypes[ship.TypeIndex.GetHashCode()];
+                var shipType = GameData.ShipTypesByType[ship.TypeIndex];
 
                 DrawShipRow(ship, shipType, startX, rowY, i % 2 == 0);
                 rowY += RowHeight;
@@ -217,8 +217,8 @@ namespace BroadenHorizons.Screens
             currentX += colWidths[5];
 
             // === ETA ===
-            string eta = ship.Status == ShipStatus.InTransit && ship.FinalTurnAction > Constants.TURN
-                ? $"{ship.FinalTurnAction - Constants.TURN} turns"
+            string eta = ship.Status == ShipStatus.InTransit && ship.FinalTurnAction > _game.State.Turn
+                ? $"{ship.FinalTurnAction - _game.State.Turn} turns"
                 : "—";
             _game._spriteBatch.DrawString(_game._bitmapFont, eta,
                 new Vector2(currentX, textY), Color.Orange);

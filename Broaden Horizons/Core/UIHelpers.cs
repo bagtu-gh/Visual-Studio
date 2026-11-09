@@ -18,6 +18,9 @@ namespace BroadenHorizons
 
         private static readonly Dictionary<(int width, int height), Texture2D> roundedButtonTextureCache = new();
 
+        // Created once instead of once per frame wherever a clipped (scissor) batch is needed.
+        public static readonly RasterizerState ScissorRasterizerState = new RasterizerState { ScissorTestEnable = true };
+
         private static List<Button> InitializeGalaxyMapButtons(MessageManager messageManager, Action<GameTime> endTurnAction, Action switchToTechTree, Action switchToPlanetList, Action switchToShipsList, List<Tech> techs, int globalScience, GameTime gameTime)
         {
             var buttons = new List<Button>();
@@ -134,11 +137,7 @@ namespace BroadenHorizons
                 }
                 Color buttonColor = button.Rect.Contains(mousePos) ? ColorHighlight : Color;
 
-                Vector2 textSize = font.MeasureString(button.Label);
-                Vector2 textPos = new Vector2(
-                    button.Rect.X + (Constants.TOP_BAR_BUTTON_WIDTH - textSize.X) / 2,
-                    button.Rect.Y + (Constants.TOP_BAR_BUTTON_HEIGHT - textSize.Y) / 2
-                );
+                // DrawRoundedButton already draws the centred label (drawing it again blurred/doubled the text).
                 DrawRoundedButton(
                     spriteBatch,
                     pixel,
@@ -147,7 +146,6 @@ namespace BroadenHorizons
                     buttonColor,
                     font
                 );
-                spriteBatch.DrawString(font, button.Label, textPos, Color.White);
             }
         }
 

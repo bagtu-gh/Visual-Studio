@@ -10,9 +10,6 @@ namespace BroadenHorizons
         public const int SCREEN_WIDTH = 1600;
         public const int SCREEN_HEIGHT = 900;
         public const int MIN_PLANET_DISTANCE = 150;
-        public static int NUM_PLANETS { get; set; } = 20;
-        public static int TURN { get; set; } = 1;
-        public static int NEXT_ID { get; set; } = 0;
         public const int TERRAFORMER_TEMP_CHANGE = 1;
         public const float POPULATION_BASE_GROWTH = 0.04f;
         public const float POPULATION_FOOD_GROWTH = 0.01f;
@@ -20,6 +17,7 @@ namespace BroadenHorizons
         public const int SCROLL_SPEED = 20;
         public const int MIN_PLANET_DIMENS = 12;
         public const int MAX_PLANET_DIMENS = 36;
+        public const int HEX_NEIGHBOR_COUNT = 6;
         public const int NON_EXISTING_HABTITAT = -99;
         public const float PLANET_GALAXY_SCALE = 75f;
         public const int HEX_SIZE = 115;
@@ -77,18 +75,15 @@ namespace BroadenHorizons
         public const float LIST_HEADER_HEIGHT = 48f;
 
         // Defaults for planet production
-        public static readonly Dictionary<string, int[]> startOptionsValues = new Dictionary<string, int[]>
+        // Starting resources per preset: food, materials, science, energy
+        public static readonly IReadOnlyDictionary<StartingPreset, int[]> StartingResources = new Dictionary<StartingPreset, int[]>
         {
-            { "Scarce", new int[] {6, 2, 0, 4} },
-            { "Standard", new int[] {8, 4, 2, 6} },
-            { "Abundant", new int[] {12, 10, 6, 15} }
+            { StartingPreset.Scarce, new int[] {6, 2, 0, 4} },
+            { StartingPreset.Standard, new int[] {8, 4, 2, 6} },
+            { StartingPreset.Abundant, new int[] {12, 10, 6, 15} }
         };
-        public static int STARTING_FOOD { get; set; } = startOptionsValues["Standard"][0];
-        public static int STARTING_MATERIALS { get; set; } = startOptionsValues["Standard"][1];
-        public static int STARTING_SCIENCE { get; set; } = startOptionsValues["Standard"][2];
-        public static int STARTING_ENERGY { get; set; } = startOptionsValues["Standard"][3];
         public const int STARTING_POPULATION = 70;
-        public const int DEFAULT_PLANET_TEXTURE = 2;
+        public const TextureId DEFAULT_PLANET_TEXTURE = TextureId.Planet;
 
         // Colony ship constants
         public const int COLONY_POPULATION_COST = 75;
@@ -107,7 +102,6 @@ namespace BroadenHorizons
 
         // Event system
         public const float PROB_EVENT = 0.1f;
-        public static bool EVENTS_ON { get; set; } = true;
 
         // File paths (centralize)
         private static string _helpText;
@@ -119,26 +113,46 @@ namespace BroadenHorizons
                 {
                     try
                     {
-                        // Try relative path first
-                        _helpText = File.ReadAllText("Content/help_text.txt");
+                        // Prefer the file next to the executable (works from any working directory)
+                        string basePath = Path.Combine(AppContext.BaseDirectory, "Content", "help_text.txt");
+                        _helpText = File.ReadAllText(basePath);
                     }
                     catch
                     {
                         try
                         {
-                            // Try absolute path as fallback
-                            string contentPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "help_text.txt");
+                            // Fall back to the current working directory
+                            string contentPath = Path.Combine("Content", "help_text.txt");
                             _helpText = File.ReadAllText(contentPath);
                         }
                         catch (Exception ex)
                         {
-                            _helpText = $"Help text could not be loaded: {ex.Message}\n\nTried relative path: Content/help_text.txt\nTried absolute path: {Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "help_text.txt")}";
+                            _helpText = $"Help text could not be loaded: {ex.Message}\n\nTried: {Path.Combine(AppContext.BaseDirectory, "Content", "help_text.txt")}\nTried: Content/help_text.txt";
                         }
                     }
                 }
                 return _helpText;
             }
         }
-        public const string TURN_LOG_FILE = "TurnLog.txt";
+
+        // Per-user writable folder for saves and the turn log (the install folder may be read-only).
+        public static readonly string DATA_DIRECTORY = ResolveDataDirectory();
+        public static readonly string TURN_LOG_FILE = Path.Combine(DATA_DIRECTORY, "TurnLog.txt");
+
+        private static string ResolveDataDirectory()
+        {
+            try
+            {
+                string dir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "BroadenHorizons");
+                Directory.CreateDirectory(dir);
+                return dir;
+            }
+            catch
+            {
+                return AppContext.BaseDirectory;
+            }
+        }
     }
 }

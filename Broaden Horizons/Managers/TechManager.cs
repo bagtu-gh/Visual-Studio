@@ -57,6 +57,9 @@ namespace BroadenHorizons
                         current.IsInProgress = false;
                         t.IsInProgress = true;
                         _currentResearch = techId;
+                        // Starting a tech always costs its initial science; switching used to bypass that.
+                        if (t.ResearchProgress == 0)
+                            _globalScience -= t.MinScience;
                     }
                 }, "RESEARCH CONFIRMATION");
             }

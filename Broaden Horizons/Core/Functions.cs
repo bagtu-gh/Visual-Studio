@@ -89,35 +89,40 @@ namespace BroadenHorizons
             );
         }
 
-        public static Dictionary<string, object> GetTemperatureRangeData(int temperature)
+        private static readonly TemperatureRange UnknownTemperatureRange = new()
+        {
+            Name = "Unknown",
+            MinTemp = int.MinValue,
+            MaxTemp = int.MaxValue,
+            PopulationModifier = 0f,
+            TintColor = Color.Gray
+        };
+
+        public static TemperatureRange GetTemperatureRangeData(int temperature)
         {
             foreach (var range in GameData.TemperatureRanges)
             {
                 if (temperature >= range.MinTemp && temperature <= range.MaxTemp)
-                {
-                    return new Dictionary<string, object>
-                    {
-                        ["Name"] = range.Name,
-                        ["Modifier"] = range.PopulationModifier,
-                        ["Color"] = range.TintColor
-                    };
-                }
+                    return range;
             }
-            return new Dictionary<string, object>
-            {
-                ["Name"] = "Unknown",
-                ["Modifier"] = 0,
-                ["Color"] = GetRandomColor()
-            }; // default values
+            return UnknownTemperatureRange; // default values
         }
-        public static string GetPopModifier(Planet planet, int DeltaFood)
+        /// <summary>
+        /// Population change for one turn (numeric version, no string round-trip).
+        /// </summary>
+        public static int CalculatePopulationChange(Planet planet, int deltaFood)
         {
-            var dataList = GetTemperatureRangeData(planet.Temperature);
-            double result = (DeltaFood >= 0) ? (1 + DeltaFood * Constants.POPULATION_FOOD_GROWTH) : (0.5 + DeltaFood * Constants.POPULATION_FOOD_GROWTH);
-            return GetSignedValue((int)(planet.Population * Constants.POPULATION_BASE_GROWTH * (float)dataList["Modifier"] * result));
+            TemperatureRange range = GetTemperatureRangeData(planet.Temperature);
+            double result = (deltaFood >= 0) ? (1 + deltaFood * Constants.POPULATION_FOOD_GROWTH) : (0.5 + deltaFood * Constants.POPULATION_FOOD_GROWTH);
+            return (int)(planet.Population * Constants.POPULATION_BASE_GROWTH * range.PopulationModifier * result);
         }
 
-        public static int GetPlanetPopulation(Planet planet, string Type)
+        public static string GetPopModifier(Planet planet, int DeltaFood)
+        {
+            return GetSignedValue(CalculatePopulationChange(planet, DeltaFood));
+        }
+
+        public static int GetPlanetPopulation(Planet planet, PopulationAllocationType type)
         {
             int count = 0;
             for (int i = 0; i <= Constants.MAX_PLANET_DIMENS; i++)
@@ -127,12 +132,12 @@ namespace BroadenHorizons
                     count += GameData.HabitatTypes[planet.Habitat[i]].PopNeeded;
                 }
             }
-            if (Type == "Assigned")
-                return count;
-            else if (Type == "Unassigned")
-                return planet.Population - count;
-            else
-                return 0;
+            return type switch
+            {
+                PopulationAllocationType.Assigned => count,
+                PopulationAllocationType.Unassigned => planet.Population - count,
+                _ => 0
+            };
         }
     }
 }

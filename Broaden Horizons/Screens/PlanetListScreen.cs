@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended.BitmapFonts;
 using System;
 using System.Linq;
-using System.Reflection.Metadata;
 
 namespace BroadenHorizons.Screens
 {
@@ -56,9 +55,14 @@ namespace BroadenHorizons.Screens
                 float startX = 50f;
                 float totalRowWidth = colWidths.Sum();
 
-                for (int i = 0; i < Constants.NUM_PLANETS; i++)
+                // Rows scrolled under the header/outside the table must not be clickable
+                float tableTop = rowY + _scrollOffset.Y;
+                float tableBottom = Constants.SCREEN_HEIGHT - 35;
+
+                for (int i = 0; i < _game.Planets.Length; i++)
                 {
-                    if (mouse.Y >= rowY && mouse.Y <= rowY + RowHeight &&
+                    if (mouse.Y >= tableTop && mouse.Y <= tableBottom &&
+                        mouse.Y >= rowY && mouse.Y <= rowY + RowHeight &&
                         mouse.X >= startX && mouse.X <= startX + totalRowWidth)
                     {
                         var planet = _game.Planets[i];
@@ -93,7 +97,7 @@ namespace BroadenHorizons.Screens
 
         private float GetMaxScroll()
         {
-            float totalContentHeight = HeaderHeight + (Constants.NUM_PLANETS * RowHeight);
+            float totalContentHeight = HeaderHeight + (_game.Planets.Length * RowHeight);
             float visibleHeight = Constants.SCREEN_HEIGHT - (Constants.TOP_BAR_HEIGHT + SPACING + 75 + HeaderHeight) - 35; // matches top layout + bottom margin
 
             return Math.Max(0, totalContentHeight - visibleHeight);
@@ -108,7 +112,7 @@ namespace BroadenHorizons.Screens
 
             // Top Bar
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global,
-                Constants.TURN, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProductionTurn);
+                _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             // Title
             string title = "PLANET LIST";
@@ -120,7 +124,7 @@ namespace BroadenHorizons.Screens
             float summaryY = startY + titleSize.Y + SPACING;
             int owned = _game.Planets.Count(p => p.Status == PlanetStatus.Owned);
             int explored = _game.Planets.Count(p => p.Status == PlanetStatus.Explored);
-            string summary = $"Total Planets: {Constants.NUM_PLANETS}   •   Owned: {owned}   •   Explored: {explored}";
+            string summary = $"Total Planets: {_game.Planets.Length}   •   Owned: {owned}   •   Explored: {explored}";
             Vector2 summarySize = _game._bitmapFont.MeasureString(summary);
             _game._spriteBatch.DrawString(_game._bitmapFont, summary, new Vector2(startX, summaryY), Color.LightGray);
 
@@ -142,14 +146,14 @@ namespace BroadenHorizons.Screens
             // End current batch and start clipped one
             _game._spriteBatch.End();
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
-                null, new RasterizerState { ScissorTestEnable = true });
+                null, UIHelpers.ScissorRasterizerState);
 
             _game.GraphicsDevice.ScissorRectangle = scissorRect;
 
             // Draw Rows (clipped)
             float rowY = headerY + HeaderHeight - _scrollOffset.Y;
 
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            for (int i = 0; i < _game.Planets.Length; i++)
             {
                 if (rowY > Constants.SCREEN_HEIGHT) break;
 
@@ -247,7 +251,7 @@ namespace BroadenHorizons.Screens
 
             // 5. Temperature
             var dataList = Functions.GetTemperatureRangeData(planet.Temperature);
-            Color tempColor = (Color)dataList["Color"];
+            Color tempColor = dataList.TintColor;
             if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
             {
                 sizeText = planet.Temperature.ToString();
@@ -266,10 +270,10 @@ namespace BroadenHorizons.Screens
             currentX += colWidths[4];
 
             // 6. Production
-            var production = _game._productionManager.CalculateProduction(planetIndex);
-            string prod = $"F:{planet.Food}({Functions.GetSignedValue(production.Food)}) M:{planet.Mat}({Functions.GetSignedValue(production.Materials)}) S+{production.Science} E:{planet.Energy}({Functions.GetSignedValue(production.Energy)})";
             if (planet.Status == PlanetStatus.Owned)
             {
+                var production = _game._productionManager.CalculateProduction(planetIndex);
+                string prod = $"F:{planet.Food}({Functions.GetSignedValue(production.Food)}) M:{planet.Mat}({Functions.GetSignedValue(production.Materials)}) S+{production.Science} E:{planet.Energy}({Functions.GetSignedValue(production.Energy)})";
                 _game._spriteBatch.DrawString(_game._bitmapFont, prod, new Vector2(currentX, textY), Color.LightGreen);
             }
             else

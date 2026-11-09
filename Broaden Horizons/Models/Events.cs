@@ -1,21 +1,20 @@
-using Microsoft.Xna.Framework;
-using System.Collections.Generic;
-using System;
+#nullable enable
 
 namespace BroadenHorizons
 {
-    public class GameEvent
+    public sealed class GameEvent
     {
-        public string Name { get; set; }
-        public Func<BH, object, string> GetDescription { get; set; }
-        public Action<BH, object> Execute { get; set; }
-        public Func<BH, List<object>> GetValidTargets { get; set; }
-        public int Weight { get; set; } = 1;
-    }
+        public string Name { get; init; } = string.Empty;
 
-    public class EventInstance
-    {
-        public GameEvent Event { get; set; }
-        public object Target { get; set; }
+        /// <summary>
+        /// Applies the event to the target and returns the message shown to the player.
+        /// The message is built from the real before/after values, so it can state exactly how much changed.
+        /// </summary>
+        public required Func<GameSession, object, string> Apply { get; init; }
+
+        public required Func<GameSession, IReadOnlyList<object>> GetValidTargets { get; init; }
+
+        /// <summary>Relative probability of this event (independent of how many planets it can affect).</summary>
+        public int Weight { get; init; } = 1;
     }
 }

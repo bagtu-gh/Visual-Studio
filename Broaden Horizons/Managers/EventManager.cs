@@ -4,131 +4,48 @@ using System.Linq;
 
 namespace BroadenHorizons
 {
-    public class EventManager
+    public sealed class EventManager
     {
-        private readonly BH _game;
-
-        public EventManager(BH game)
+        // The game can be re-created or loaded at any time, so the session is resolved on every use.
+        private readonly Func<GameSession> _sessionProvider;
+        private readonly Random _random;
+        private readonly IReadOnlyList<GameEvent> _events;
+        public EventManager(Func<GameSession> sessionProvider, Random random, IReadOnlyList<GameEvent> events)
         {
-            _game = game;
+            _sessionProvider = sessionProvider ?? throw new ArgumentNullException(nameof(sessionProvider));
+            _random = random ?? throw new ArgumentNullException(nameof(random));
+            _events = events ?? throw new ArgumentNullException(nameof(events));
         }
-
         public void TryTriggerEvent(List<string> summary)
         {
-            // Check if event triggers at all
-            if (_game.Rand.NextDouble() > Constants.PROB_EVENT)
-              return;
+            if (_random.NextDouble() > Constants.PROB_EVENT) return;
+            GameSession session = _sessionProvider();
 
-            var validInstances = new List<EventInstance>();
-
-            foreach (var ev in GameData.GameEvents)
+            // Only events that currently have at least one valid target can happen.
+            var candidates = new List<(GameEvent Event, IReadOnlyList<object> Targets)>();
+            foreach (GameEvent gameEvent in _events)
             {
-                if (ev.GetValidTargets == null)
-                    continue;
-                var targets = ev.GetValidTargets(_game);
-                if (targets == null || targets.Count == 0)
-                    continue;
-                foreach (var target in targets)
-                {
-                    validInstances.Add(new EventInstance
-                    {
-                        Event = ev,
-                        Target = target
-                    });
-                }
+                IReadOnlyList<object> targets = gameEvent.GetValidTargets(session);
+                if (targets.Count > 0)
+                    candidates.Add((gameEvent, targets));
             }
+            if (candidates.Count == 0) return;
 
-            if (validInstances.Count == 0)
-                return;
-
-            // Weighted selection
-            int totalWeight = validInstances.Sum(i => i.Event.Weight);
-            int roll = _game.Rand.Next(1, totalWeight + 1);
+            // The event is picked by its own weight (previously every valid planet counted as one extra
+            // entry, so an event that fits many planets was far more likely than its weight suggests).
+            int totalWeight = candidates.Sum(c => Math.Max(1, c.Event.Weight));
+            int roll = _random.Next(1, totalWeight + 1);
+            var selected = candidates[0];
             int cumulative = 0;
-            EventInstance selected = null;
-            foreach (var instance in validInstances)
+            foreach (var candidate in candidates)
             {
-                cumulative += instance.Event.Weight;
-                if (roll <= cumulative)
-                {
-                    selected = instance;
-                    break;
-                }
+                cumulative += Math.Max(1, candidate.Event.Weight);
+                if (roll <= cumulative) { selected = candidate; break; }
             }
 
-            if (selected == null)
-                return;
-
-            var beforeSnapshot = CreateResourceSnapshot(selected.Target);
-            selected.Event.Execute(_game, selected.Target);
-            string description = selected.Event.GetDescription != null
-                ? selected.Event.GetDescription(_game, selected.Target)
-                : selected.Event.Name;
-
-            string changeText = GetResourceChangeText(beforeSnapshot, selected.Target);
-            if (!string.IsNullOrEmpty(changeText))
-            {
-                summary.Add($"Event: {description}\n{changeText}");
-            }
-            else
-            {
-                summary.Add($"Event: {description}");
-            }
-        }
-
-        private static ResourceSnapshot? CreateResourceSnapshot(object target)
-        {
-            if (target is Planet planet)
-            {
-                return new ResourceSnapshot
-                {
-                    Name = planet.Name,
-                    Population = planet.Population,
-                    Food = planet.Food,
-                    Mat = planet.Mat,
-                    Energy = planet.Energy
-                };
-            }
-
-            return null;
-        }
-
-        private static string GetResourceChangeText(ResourceSnapshot? beforeSnapshot, object target)
-        {
-            if (beforeSnapshot is not ResourceSnapshot before)
-                return null;
-            if (target is not Planet after)
-                return null;
-
-            var changes = new List<string>();
-            AppendChange(changes, before.Population, after.Population, "population");
-            AppendChange(changes, before.Food, after.Food, "food");
-            AppendChange(changes, before.Mat, after.Mat, "materials");
-            AppendChange(changes, before.Energy, after.Energy, "energy");
-
-            if (changes.Count == 0)
-                return null;
-
-            return $"{after.Name} {string.Join(", ", changes)}.";
-        }
-
-        private static void AppendChange(List<string> changes, int before, int after, string resourceName)
-        {
-            int delta = after - before;
-            if (delta == 0)
-                return;
-
-            string verb = delta > 0 ? "increased" : "decreased";
-            changes.Add($"{verb} its {resourceName} by {Math.Abs(delta)}");
-        }
-
-        private readonly struct ResourceSnapshot
-        {
-            public string Name { get; init; }
-            public int Population { get; init; }
-            public int Food { get; init; }
-            public int Mat { get; init; }
-            public int Energy { get; init; }
+            object target = selected.Targets[_random.Next(selected.Targets.Count)];
+            string description = selected.Event.Apply(session, target);
+            summary.Add($"Event: {description}");
         }
     }
 }

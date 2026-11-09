@@ -3,11 +3,12 @@ using System.Linq;
 
 namespace BroadenHorizons
 {
-    public class UnitManager(BH game, List<UnitType> unitTypes)
+    public class UnitManager(Planet[] planets, List<TurnAction> worldTurnActions, RuntimeState runtime, List<UnitType> unitTypes)
     {
-        private readonly BH _game = game;
-        public Planet[] _planets => _game.Planets;
+        public Planet[] _planets => planets;
         private readonly List<UnitType> _unitTypes = unitTypes;
+        private readonly IReadOnlyDictionary<UnitTypeEnum, UnitType> _unitTypesByType =
+            unitTypes.ToDictionary(unitType => unitType.Type);
         public List<Unit> _units = [];
 
         // Save/Load Support
@@ -46,7 +47,7 @@ namespace BroadenHorizons
             // Add a starting explorer to the home planet
             var startingUnit = new Unit
             {
-                ID = Constants.NEXT_ID++,
+                ID = runtime.AllocateId(),
                 Name = "Explorer",
                 Type = UnitTypeEnum.Explorers,
                 Planet = PlanetId,
@@ -56,7 +57,7 @@ namespace BroadenHorizons
             _units.Add(startingUnit);
             /*var startingUnit2 = new Unit
             {
-                ID = Constants.NEXT_ID++,
+                ID = runtime.AllocateId(),
                 Name = "Builder",
                 Type = UnitTypeEnum.Builders,
                 Planet = PlanetId,
@@ -66,7 +67,22 @@ namespace BroadenHorizons
             _units.Add(startingUnit2);*/
         }
 
-        private static List<int> GetAvailableDestinations(Unit unit, Planet planet, int[] neighbors, List<HabitatType> habitatTypes, List<UnitType> unitTypes, List<PlanetImprovement> improvements)
+        /// <summary>
+        /// Frees the improvement a unit was working in (the occupancy used to stay forever after the unit left,
+        /// so the improvement kept giving the unit bonus and could not be occupied again).
+        /// </summary>
+        public void ReleaseOccupiedRegion(Unit unit)
+        {
+            if (unit == null || unit.Planet < 0 || unit.Planet >= _planets.Length) return;
+            Planet planet = _planets[unit.Planet];
+            for (int r = 0; r < planet.OccupiedByUnit.Count; r++)
+            {
+                if (planet.OccupiedByUnit[r] == unit.ID)
+                    planet.OccupiedByUnit[r] = -1;
+            }
+        }
+
+        private static List<int> GetAvailableDestinations(Unit unit, int planetIndex, Planet planet, int[] neighbors, List<HabitatType> habitatTypes, List<UnitType> unitTypes, List<PlanetImprovement> improvements, List<TurnAction> turnActions)
         {
             var destinations = new List<int>();
             int currentReg = unit.Region;
@@ -80,7 +96,9 @@ namespace BroadenHorizons
                     bool add = false;
                     if (planet.Habitat[neigh] >= 0)
                         add = true;
-                    if (unitCode == UnitTypeEnum.Explorers && planet.Habitat[neigh] < 0)
+                    // Unexplored regions only: -99 means "this region does not exist on this planet".
+                    if (unitCode == UnitTypeEnum.Explorers && planet.Habitat[neigh] < 0 &&
+                        planet.Habitat[neigh] != Constants.NON_EXISTING_HABTITAT)
                         add = true;
                     if (add)
                         destinations.Add(neigh);
@@ -88,7 +106,9 @@ namespace BroadenHorizons
             }
             int hab = planet.Habitat[currentReg];
             int imp = planet.Improvements[currentReg];
-            if (unitCode == UnitTypeEnum.Builders && hab >= 0 && imp == -1)
+            bool alreadyBuildingHere = turnActions != null && turnActions.Any(t =>
+                t.ActionType == ActionType.Building && t.PlanetCode == planetIndex && t.TargetReg == currentReg);
+            if (unitCode == UnitTypeEnum.Builders && hab >= 0 && imp == -1 && !alreadyBuildingHere)
             {
                 var available = improvements
                     .Select((pi, idx) => idx)
@@ -110,6 +130,16 @@ namespace BroadenHorizons
         public void RecruitUnit(int planetId, int unitTypeIndex, int currentTurn)
         {
             var unitType = _unitTypes[unitTypeIndex];
+            RecruitUnit(planetId, unitType, currentTurn);
+        }
+
+        public void RecruitUnit(int planetId, UnitTypeEnum unitType, int currentTurn)
+        {
+            RecruitUnit(planetId, _unitTypesByType[unitType], currentTurn);
+        }
+
+        private void RecruitUnit(int planetId, UnitType unitType, int currentTurn)
+        {
 
             _planets[planetId].Food -= unitType.FoodCost;
             _planets[planetId].Mat -= unitType.MatCost;
@@ -117,7 +147,7 @@ namespace BroadenHorizons
 
             var unit = new Unit
             {
-                ID = Constants.NEXT_ID++,
+                ID = runtime.AllocateId(),
                 Name = unitType.Name,
                 Type = unitType.Type,
                 Planet = planetId,
@@ -127,7 +157,7 @@ namespace BroadenHorizons
 
             _units.Add(unit);
 
-            _game.TurnActions.Add(new TurnAction
+            worldTurnActions.Add(new TurnAction
             {
                 ActionTurn = currentTurn,
                 TurnFinal = currentTurn + unitType.RecruitTurns,
@@ -177,7 +207,7 @@ namespace BroadenHorizons
             }
             else // Free unit
             {
-                possibleDestinations = GetAvailableDestinations(unit, planet, neighbors, habitatTypes, unitTypes, improvements);
+                possibleDestinations = GetAvailableDestinations(unit, currentPlanetIndex, planet, neighbors, habitatTypes, unitTypes, improvements, turnActions);
 
                 if (possibleDestinations.Count == 0)
                 {

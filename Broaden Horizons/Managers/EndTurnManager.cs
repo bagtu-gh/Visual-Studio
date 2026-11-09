@@ -6,14 +6,14 @@ using System.Linq;
 
 namespace BroadenHorizons
 {
-    public class EndTurnManager(BH game)
+    public class EndTurnManager(Func<GameSession> sessionProvider)
     {
-        private readonly BH _game = game;
+        private GameSession _session => sessionProvider();
         private bool _techResearchedThisTurn;
 
         public void EndTurn(GameTime gameTime)
         {
-            Constants.TURN++;
+            _session.State.AdvanceTurn();
 
             ResetRecruitmentFlags();
             ProcessPlanetProduction();
@@ -25,52 +25,48 @@ namespace BroadenHorizons
             ProcessShips(summary);
             CheckResearchWarnings(summary);
 
-            if (Constants.EVENTS_ON)
-                _game._eventManager.TryTriggerEvent(summary);
+            if (_session.Settings.EventsEnabled)
+                _session.Services.Events.TryTriggerEvent(summary);
 
             ProcessShortages(summary);
             CheckRegionsPopulation(summary);
 
             string summaryText = BuildSummaryText(summary);
 
-            _game._messageManager.Show(summaryText, MessageType.Info, null, "END TURN SUMMARY");
+            _session.Services.Messages.Show(summaryText, MessageType.Info, null, "END TURN SUMMARY");
 
             LogTurnToFile(summaryText);
         }
 
         private void ResetRecruitmentFlags()
         {
-            for (int i = 0; i < Constants.NUM_PLANETS; i++)
+            for (int i = 0; i < _session.State.RecruitedThisTurn.Length; i++)
             {
-                _game.hasRecruitedThisTurn[i] = false;
+                _session.State.RecruitedThisTurn[i] = false;
             }
         }
 
         private void ProcessPlanetProduction()
         {
-            for (int p = 0; p < Constants.NUM_PLANETS; p++)
+            for (int p = 0; p < _session.World.Planets.Length; p++)
             {
-                var production = _game._productionManager.CalculateProduction(p);
+                var production = _session.Services.Production.CalculateProduction(p);
 
-                _game.Planets[p].Food += production.Food;
-                _game.Planets[p].Mat += production.Materials;
-                _game.Planets[p].Energy += production.Energy;
+                _session.World.Planets[p].Food += production.Food;
+                _session.World.Planets[p].Mat += production.Materials;
+                _session.World.Planets[p].Energy += production.Energy;
 
-                _game.Planets[p].Population += int.Parse(
-                    Functions.GetPopModifier(
-                        _game.Planets[p],
-                        int.Parse(_game._productionManager.CalculateProductionTurn(p, "Food"))
-                    )
-                );
+                // Numeric growth: no string formatting/parsing round-trip (which depended on the culture).
+                int foodDelta = production.Food;
+                _session.World.Planets[p].Population += Functions.CalculatePopulationChange(_session.World.Planets[p], foodDelta);
             }
         }
 
         private void ProcessResearch(List<string> summary)
         {
-            int scienceProduced =
-                int.Parse(_game._productionManager.CalculateProductionTurn(-1, "Science"));
+            int scienceProduced = _session.Services.Production.CalculateProduction(-1, ResourceType.Science);
 
-            _game._techManager.ProcessTurnResearch(
+            _session.Services.Technology.ProcessTurnResearch(
                 scienceProduced,
                 summary,
                 out var techResearchedThisTurn
@@ -81,44 +77,161 @@ namespace BroadenHorizons
 
         private void ProcessTurnActions(List<string> summary)
         {
-            for (int i = _game.TurnActions.Count - 1; i >= 0; i--)
+            for (int i = _session.World.TurnActions.Count - 1; i >= 0; i--)
             {
-                var ta = _game.TurnActions[i];
+                var ta = _session.World.TurnActions[i];
 
-                if (Constants.TURN < ta.TurnFinal)
+                if (ta == null)
+                {
+                    summary.Add("An invalid turn action was discarded because it was empty.");
+                    _session.World.TurnActions.RemoveAt(i);
                     continue;
+                }
+
+                if (_session.State.Turn < ta.TurnFinal)
+                    continue;
+
+                if (!IsValidAction(ta, out string invalidReason))
+                {
+                    summary.Add($"An invalid turn action was discarded: {invalidReason}");
+                    FreeUnitOfDiscardedAction(ta);
+                    _session.World.TurnActions.RemoveAt(i);
+                    continue;
+                }
 
                 switch (ta.ActionType)
                 {
                     case ActionType.Building:
-                        HandleBuildingAction(ta, summary);
+                        HandleBuildingAction(ta, _session.Services.Units.GetUnitById(ta.ID), summary);
                         break;
 
                     case ActionType.RecruitingUnit:
-                        HandleRecruitingAction(ta, _game._unitManager.GetUnitById(ta.ID), summary);
+                        HandleRecruitingAction(ta, _session.Services.Units.GetUnitById(ta.ID), summary);
                         break;
 
                     case ActionType.MovingOrExploring:
-                        HandleMovementAction(ta, _game._unitManager.GetUnitById(ta.ID), summary);
+                        HandleMovementAction(ta, _session.Services.Units.GetUnitById(ta.ID), summary);
                         break;
 
                     case ActionType.BuildingShip:
-                        HandleBuildingShipAction(_game._shipManager.GetShipById(ta.ID), summary);
+                        HandleBuildingShipAction(_session.Services.Ships.GetShipById(ta.ID), summary);
                         break;
                 }
 
-                _game.TurnActions.RemoveAt(i);
+                _session.World.TurnActions.RemoveAt(i);
             }
         }
 
-        private void HandleBuildingAction(TurnAction ta, List<string> summary)
+        /// <summary>
+        /// A discarded action must not leave its unit stuck in the Busy state for the rest of the game.
+        /// </summary>
+        private void FreeUnitOfDiscardedAction(TurnAction action)
         {
-            _game.Planets[ta.PlanetCode].Improvements[ta.TargetReg] =
+            if (action.ActionType != ActionType.Building &&
+                action.ActionType != ActionType.RecruitingUnit &&
+                action.ActionType != ActionType.MovingOrExploring)
+            {
+                return;
+            }
+
+            Unit unit = _session.Services.Units.GetUnitById(action.ID);
+            if (unit != null && unit.Status == UnitStatus.Busy)
+                unit.Status = UnitStatus.Idle;
+        }
+
+        private bool IsValidAction(TurnAction action, out string reason)
+        {
+            reason = "the action type or its referenced data is no longer valid.";
+
+            if (!IsValidPlanetIndex(action.PlanetCode))
+                return false;
+
+            Planet planet = _session.World.Planets[action.PlanetCode];
+            switch (action.ActionType)
+            {
+                case ActionType.Building:
+                    Unit builder = _session.Services.Units.GetUnitById(action.ID);
+                    if (builder == null || builder.Type != UnitTypeEnum.Builders || builder.Planet != action.PlanetCode || builder.Status != UnitStatus.Busy)
+                    {
+                        reason = "the builder could not be found on the expected planet.";
+                        return false;
+                    }
+                    if (!IsValidRegion(planet, action.TargetReg) ||
+                        action.ImprovementIndex < 0 || action.ImprovementIndex >= _session.World.PlanetImprovements.Count)
+                    {
+                        reason = "the construction region or improvement is invalid.";
+                        return false;
+                    }
+                    return true;
+
+                case ActionType.RecruitingUnit:
+                case ActionType.MovingOrExploring:
+                    Unit unit = _session.Services.Units.GetUnitById(action.ID);
+                    if (unit == null || unit.Planet != action.PlanetCode || unit.Status != UnitStatus.Busy)
+                    {
+                        reason = "the unit could not be found on the expected planet.";
+                        return false;
+                    }
+                    if (action.ActionType == ActionType.MovingOrExploring)
+                    {
+                        if (!IsValidRegion(planet, action.TargetReg))
+                        {
+                            reason = "the unit's destination region is invalid.";
+                            return false;
+                        }
+
+                        int habitatIndex = planet.Habitat[action.TargetReg];
+                        if (habitatIndex == Constants.NON_EXISTING_HABTITAT ||
+                            (habitatIndex < 0 && unit.Type != UnitTypeEnum.Explorers) ||
+                            (habitatIndex >= 0 && habitatIndex >= _session.World.HabitatTypes.Count) ||
+                            (habitatIndex < 0 && -(long)habitatIndex >= _session.World.HabitatTypes.Count))
+                        {
+                            reason = "the destination region has invalid habitat data.";
+                            return false;
+                        }
+                    }
+                    return true;
+
+                case ActionType.BuildingShip:
+                    Ship ship = _session.Services.Ships.GetShipById(action.ID);
+                    if (ship == null || ship.Status != ShipStatus.UnderConstruction ||
+                        !IsValidPlanetIndex(ship.AssignedPlanet) || ship.AssignedPlanet != action.PlanetCode)
+                    {
+                        reason = "the ship or its assigned planet could not be found.";
+                        return false;
+                    }
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+
+        private bool IsValidPlanetIndex(int planetIndex)
+        {
+            return planetIndex >= 0 && planetIndex < _session.World.Planets.Length && _session.World.Planets[planetIndex] != null;
+        }
+
+        private static bool IsValidRegion(Planet planet, int regionIndex)
+        {
+            return regionIndex >= 0 &&
+                   regionIndex < planet.Habitat.Count &&
+                   regionIndex < planet.HabitatPopulated.Count &&
+                   regionIndex < planet.Improvements.Count &&
+                   regionIndex < planet.OccupiedByUnit.Count &&
+                   regionIndex < planet.RegionBonusRegions.Count;
+        }
+
+        private void HandleBuildingAction(TurnAction ta, Unit builder, List<string> summary)
+        {
+            _session.World.Planets[ta.PlanetCode].Improvements[ta.TargetReg] =
                 ta.ImprovementIndex;
 
-            var improvement = _game.PlanetImprovements[ta.ImprovementIndex];
+            builder.Status = UnitStatus.Idle;
 
-            string planetName = _game.Planets[ta.PlanetCode].Name;
+            var improvement = _session.World.PlanetImprovements[ta.ImprovementIndex];
+
+            string planetName = _session.World.Planets[ta.PlanetCode].Name;
 
             summary.Add(
                 $"Your builder has finished {improvement.Name} at {planetName},\n" +
@@ -135,7 +248,7 @@ namespace BroadenHorizons
             List<string> summary)
         {
             string unitName = selectedUnit.Name;
-            string planetName = _game.Planets[ta.PlanetCode].Name;
+            string planetName = _session.World.Planets[ta.PlanetCode].Name;
             selectedUnit.Status = UnitStatus.Idle;
 
             summary.Add(
@@ -150,21 +263,21 @@ namespace BroadenHorizons
             List<string> summary)
         {
             string unitName = selectedUnit.Name;
-            string planetName = _game.Planets[ta.PlanetCode].Name;
+            string planetName = _session.World.Planets[ta.PlanetCode].Name;
 
             int targetRegion = ta.TargetReg;
 
             if (selectedUnit.Type == UnitTypeEnum.Explorers &&
-                _game.Planets[ta.PlanetCode].Habitat[targetRegion] < 0)
+                _session.World.Planets[ta.PlanetCode].Habitat[targetRegion] < 0)
             {
                 HandleExplorerDiscovery(ta, targetRegion, planetName, summary);
             }
             else
             {
                 int habitatIndex =
-                    _game.Planets[ta.PlanetCode].Habitat[targetRegion];
+                    _session.World.Planets[ta.PlanetCode].Habitat[targetRegion];
 
-                var habitat = _game.HabitatTypes[habitatIndex];
+                var habitat = _session.World.HabitatTypes[habitatIndex];
 
                 summary.Add(
                     $"{unitName} has arrived at {habitat.Name} " +
@@ -178,10 +291,10 @@ namespace BroadenHorizons
         private void HandleBuildingShipAction(Ship ship, List<string> messages)
         {
             string shipName = ship.Name;
-            string planetName = _game.Planets[ship.AssignedPlanet].Name;
+            string planetName = _session.World.Planets[ship.AssignedPlanet].Name;
 
             ship.Status = ShipStatus.Docked;
-            ship.CurrentPosition = _game._shipManager.GetPlanetPosition(ship.AssignedPlanet);
+            ship.CurrentPosition = _session.Services.Ships.GetPlanetPosition(ship.AssignedPlanet);
 
             messages.Add($"{ship.Name} built on {planetName}.");
         }
@@ -192,15 +305,15 @@ namespace BroadenHorizons
             string planetName,
             List<string> summary)
         {
-            var planet = _game.Planets[ta.PlanetCode];
+            var planet = _session.World.Planets[ta.PlanetCode];
 
             int hab = planet.Habitat[targetRegion];
 
             planet.Habitat[targetRegion] = Math.Abs(hab);
 
-            var habitat = _game.HabitatTypes[Math.Abs(hab)];
+            var habitat = _session.World.HabitatTypes[Math.Abs(hab)];
 
-            if (Functions.GetPlanetPopulation(planet, "Unassigned")
+            if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned)
                 >= habitat.PopNeeded)
             {
                 summary.Add($"A new habitat {habitat.Name} has been discovered at {planetName},\nit will yield {habitat.FoodProd} food, {habitat.MatProd} materials, and {habitat.SciProd} science.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
@@ -214,10 +327,11 @@ namespace BroadenHorizons
             int regionBonusIndex =
                 planet.RegionBonusRegions[targetRegion];
 
-            if (regionBonusIndex >= 0)
+            if (regionBonusIndex >= 0 &&
+                regionBonusIndex < _session.Services.RegionBonuses.RegionBonusTypes.Count)
             {
                 var regionBonus =
-                    _game._regionBonusManager.RegionBonusTypes[regionBonusIndex];
+                    _session.Services.RegionBonuses.RegionBonusTypes[regionBonusIndex];
 
                 summary.Add(
                     $"A {regionBonus.Name} was discovered in the {habitat.Name} at {planetName}!" +
@@ -229,7 +343,7 @@ namespace BroadenHorizons
         private void ProcessShips(List<string> summary)
         {
             var shipMessages =
-                _game._shipManager.ProcessEndTurn(Constants.TURN);
+                _session.Services.Ships.ProcessEndTurn(_session.State.Turn);
 
             foreach (var msg in shipMessages)
             {
@@ -239,9 +353,9 @@ namespace BroadenHorizons
 
         private void CheckRegionsPopulation(List<string> summary)
         {
-            foreach (var planet in _game.Planets)
+            foreach (var planet in _session.World.Planets)
             {
-                while (planet.Population < Functions.GetPlanetPopulation(planet, "Assigned"))
+                while (planet.Population < Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned))
                 {
                     int highestPopulatedIndex = planet.HabitatPopulated
                         .Select((populated, index) => new { populated, index })
@@ -257,7 +371,7 @@ namespace BroadenHorizons
 
         private void ProcessShortages(List<string> summary)
         {
-            foreach (var planet in _game.Planets)
+            foreach (var planet in _session.World.Planets)
             {
                 if (planet.Status != PlanetStatus.Owned)
                     continue;
@@ -284,9 +398,9 @@ namespace BroadenHorizons
 
         private void CheckResearchWarnings(List<string> summary)
         {
-            if (_game._techManager?.CurrentResearch == -1 &&
+            if (_session.Services.Technology?.CurrentResearch == -1 &&
                 !_techResearchedThisTurn &&
-                (_game._techManager?.HasAvailableTechs() ?? false))
+                (_session.Services.Technology?.HasAvailableTechs() ?? false))
             {
                 summary.Add(
                     "Warning! No research in progress.\n" +
@@ -295,25 +409,25 @@ namespace BroadenHorizons
             }
         }
 
-        private static string BuildSummaryText(List<string> summary)
+        private string BuildSummaryText(List<string> summary)
         {
             if (summary.Count > 0)
             {
-                return $"Turn {Constants.TURN - 1} Summary:\n\n" +
+                return $"Turn {_session.State.Turn - 1} Summary:\n\n" +
                        string.Join("\n\n", summary);
             }
 
-            return $"Turn {Constants.TURN - 1} completed. No actions finished this turn.";
+            return $"Turn {_session.State.Turn - 1} completed. No actions finished this turn.";
         }
 
-        private static void LogTurnToFile(string summaryText)
+        private void LogTurnToFile(string summaryText)
         {
             try
             {
                 string filePath = Constants.TURN_LOG_FILE;
                 string logEntry = $"{summaryText}\n\n";
 
-                if (Constants.TURN == 2)
+                if (_session.State.Turn == 2 || !System.IO.File.Exists(filePath))
                 {
                     System.IO.File.WriteAllText(filePath, logEntry);
                 }

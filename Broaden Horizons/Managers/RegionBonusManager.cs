@@ -9,11 +9,11 @@ namespace BroadenHorizons
     public class RegionBonus
     {
         public string Name { get; set; }
-        public List<string> AllowedHabitats { get; set; } = new List<string>();
-        public string BonusType { get; set; } // "Food", "Materials", "Science", or "Energy"
+        public List<HabitatTypeEnum> AllowedHabitats { get; set; } = new List<HabitatTypeEnum>();
+        public ResourceType BonusType { get; set; }
         public int BaseBonus { get; set; }
         public int RarityWeight { get; set; } // Lower = rarer
-        public int TextureId { get; set; }
+        public TextureId TextureId { get; set; }
     }
 
     public class RegionBonusManager
@@ -24,7 +24,7 @@ namespace BroadenHorizons
 
         public List<RegionBonus> RegionBonusTypes => _regionBonusTypes;
 
-        public RegionBonusManager(Game game, Random rand, List<HabitatType> HabitatTypes)
+        public RegionBonusManager(Random rand, List<HabitatType> HabitatTypes)
         {
             _rand = rand;
             _regionBonusTypes = new List<RegionBonus>();
@@ -43,24 +43,24 @@ namespace BroadenHorizons
             _regionBonusTypes.AddRange(
             [
                 // Common bonuses (high probability)
-                new RegionBonus { Name = "Mineral Vein", AllowedHabitats = new List<string> { "Mountains", "Valley" }, BonusType = "Materials", BaseBonus = 1, RarityWeight = 80, TextureId = 40 },
-                new RegionBonus { Name = "Fertile Soil", AllowedHabitats = new List<string> { "Prairie", "Valley", "Forest" }, BonusType = "Food", BaseBonus = 1, RarityWeight = 75, TextureId = 41 },
-                new RegionBonus { Name = "Crystal Deposits", AllowedHabitats = new List<string> { "Mountains", "Desert" }, BonusType = "Science", BaseBonus = 1, RarityWeight = 70, TextureId = 42 },
+                new RegionBonus { Name = "Mineral Vein", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Mountains, HabitatTypeEnum.Valley }, BonusType = ResourceType.Materials, BaseBonus = 1, RarityWeight = 80, TextureId = TextureId.Resource1 },
+                new RegionBonus { Name = "Fertile Soil", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Prairie, HabitatTypeEnum.Valley, HabitatTypeEnum.Forest }, BonusType = ResourceType.Food, BaseBonus = 1, RarityWeight = 75, TextureId = TextureId.Resource2 },
+                new RegionBonus { Name = "Crystal Deposits", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Mountains, HabitatTypeEnum.Desert }, BonusType = ResourceType.Science, BaseBonus = 1, RarityWeight = 70, TextureId = TextureId.Resource3 },
                 
                 // Medium rarity
-                new RegionBonus { Name = "Iron Ore", AllowedHabitats = new List<string> { "Mountains", "Volcano" }, BonusType = "Materials", BaseBonus = 2, RarityWeight = 50, TextureId = 43 },
-                new RegionBonus { Name = "Ancient Settlement", AllowedHabitats = new List<string> { "Ruins" }, BonusType = "Science", BaseBonus = 2, RarityWeight = 45, TextureId = 44 },
-                new RegionBonus { Name = "High-Class Timber", AllowedHabitats = new List<string> { "Forest", "Valley" }, BonusType = "Materials", BaseBonus = 2, RarityWeight = 60, TextureId = 45 },
+                new RegionBonus { Name = "Iron Ore", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Mountains, HabitatTypeEnum.Volcano }, BonusType = ResourceType.Materials, BaseBonus = 2, RarityWeight = 50, TextureId = TextureId.Resource4 },
+                new RegionBonus { Name = "Ancient Settlement", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Ruins }, BonusType = ResourceType.Science, BaseBonus = 2, RarityWeight = 45, TextureId = TextureId.Resource5 },
+                new RegionBonus { Name = "High-Class Timber", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Forest, HabitatTypeEnum.Valley }, BonusType = ResourceType.Materials, BaseBonus = 2, RarityWeight = 60, TextureId = TextureId.Resource6 },
                 
                 // Rare bonuses (low probability, high bonus)
-                new RegionBonus { Name = "Gold Vein", AllowedHabitats = new List<string> { "Mountains", "Desert" }, BonusType = "Materials", BaseBonus = 3, RarityWeight = 20, TextureId = 46 },
-                new RegionBonus { Name = "Exotic Flora", AllowedHabitats = new List<string> { "Forest", "Valley" }, BonusType = "Food", BaseBonus = 2, RarityWeight = 30, TextureId = 47 },
-                new RegionBonus { Name = "Quantum Crystals", AllowedHabitats = new List<string> { "Arctic", "Ruins" }, BonusType = "Science", BaseBonus = 3, RarityWeight = 15, TextureId = 48 },
-                new RegionBonus { Name = "Geothermal Vents", AllowedHabitats = new List<string> { "Volcano" }, BonusType = "Energy", BaseBonus = 2, RarityWeight = 25, TextureId = 49 }
+                new RegionBonus { Name = "Gold Vein", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Mountains, HabitatTypeEnum.Desert }, BonusType = ResourceType.Materials, BaseBonus = 3, RarityWeight = 20, TextureId = TextureId.Resource7 },
+                new RegionBonus { Name = "Exotic Flora", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Forest, HabitatTypeEnum.Valley }, BonusType = ResourceType.Food, BaseBonus = 2, RarityWeight = 30, TextureId = TextureId.Resource8 },
+                new RegionBonus { Name = "Quantum Crystals", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Arctic, HabitatTypeEnum.Ruins }, BonusType = ResourceType.Science, BaseBonus = 3, RarityWeight = 15, TextureId = TextureId.Resource9 },
+                new RegionBonus { Name = "Geothermal Vents", AllowedHabitats = new List<HabitatTypeEnum> { HabitatTypeEnum.Volcano }, BonusType = ResourceType.Energy, BaseBonus = 2, RarityWeight = 25, TextureId = TextureId.Resource10 }
             ]);
         }
 
-        public Texture2D CreateRegionBonusCircleTexture(int regionBonusId, GraphicsDevice graphicsDevice)
+        public Texture2D CreateRegionBonusCircleTexture(TextureId regionBonusId, GraphicsDevice graphicsDevice)
         {
             Texture2D texture = new Texture2D(graphicsDevice, 32, 32);
             Color[] data = new Color[32 * 32];
@@ -68,17 +68,17 @@ namespace BroadenHorizons
             // Simple colored circle based on region bonus type
             Color color = regionBonusId switch
             {
-                40 => new Color(184, 115, 51), // Copper (brownish)
-                41 => Color.Green,              // Fertile Soil
-                42 => Color.Cyan,               // Crystals
-                43 => Color.Gray,               // Iron
-                44 => new Color(255, 140, 0),   // Ancient Ruins (orange)
-                45 => Color.Brown,              // Rich Timber
-                46 => Color.Gold,               // Gold
-                47 => Color.LimeGreen,          // Exotic Flora
-                48 => Color.Violet,             // Quantum Crystals
-                49 => Color.Red,                // Geothermal Vents
-                50 => Color.Magenta,            // Precious Gems
+                TextureId.Resource1 => new Color(184, 115, 51), // Copper (brownish)
+                TextureId.Resource2 => Color.Green,              // Fertile Soil
+                TextureId.Resource3 => Color.Cyan,               // Crystals
+                TextureId.Resource4 => Color.Gray,               // Iron
+                TextureId.Resource5 => new Color(255, 140, 0),   // Ancient Ruins (orange)
+                TextureId.Resource6 => Color.Brown,              // Rich Timber
+                TextureId.Resource7 => Color.Gold,               // Gold
+                TextureId.Resource8 => Color.LimeGreen,          // Exotic Flora
+                TextureId.Resource9 => Color.Violet,             // Quantum Crystals
+                TextureId.Resource10 => Color.Red,                // Geothermal Vents
+                TextureId.Resource11 => Color.Magenta,            // Precious Gems
                 _ => Color.White
             };
 
@@ -116,58 +116,53 @@ namespace BroadenHorizons
 
             if (validRegions.Count == 0) return;
 
-            // Calculate total probability weight
-            int totalWeight = _regionBonusTypes.Sum(r => r.RarityWeight);
-
-            // Select bonuses using cumulative probability (like habitat selection)
             List<int> selectedBonusIndices = new List<int>();
             HashSet<string> usedBonusNames = new HashSet<string>(); // Prevent duplicates
 
             for (int i = 0; i < targetBonuses && validRegions.Count > 0; i++)
             {
-                // Select a bonus using cumulative probability
+                // Only consider unused bonuses that fit at least one free region. (Before, a bonus could be
+                // rolled that had no matching region, wasting the roll, and the weights ignored used bonuses.)
+                List<int> candidates = new List<int>();
+                for (int b = 0; b < _regionBonusTypes.Count; b++)
+                {
+                    RegionBonus bonus = _regionBonusTypes[b];
+                    if (usedBonusNames.Contains(bonus.Name)) continue;
+                    if (validRegions.Any(r => bonus.AllowedHabitats.Contains(_HabitatTypes[Math.Abs(planet.Habitat[r])].Type)))
+                        candidates.Add(b);
+                }
+
+                if (candidates.Count == 0) break;
+
+                int totalWeight = Math.Max(1, candidates.Sum(b => _regionBonusTypes[b].RarityWeight));
                 int randomValue = _rand.Next(1, totalWeight + 1);
                 int cumulativeWeight = 0;
-                int selectedBonusIndex = -1;
-
-                foreach (var bonus in _regionBonusTypes)
+                int selectedBonusIndex = candidates[candidates.Count - 1];
+                foreach (int b in candidates)
                 {
-                    if (usedBonusNames.Contains(bonus.Name)) continue; // Skip already used bonuses
-
-                    cumulativeWeight += bonus.RarityWeight;
+                    cumulativeWeight += _regionBonusTypes[b].RarityWeight;
                     if (randomValue <= cumulativeWeight)
                     {
-                        selectedBonusIndex = _regionBonusTypes.IndexOf(bonus);
+                        selectedBonusIndex = b;
                         break;
                     }
                 }
 
-                if (selectedBonusIndex == -1) continue; // No valid bonus found
-
                 var selectedBonus = _regionBonusTypes[selectedBonusIndex];
                 usedBonusNames.Add(selectedBonus.Name);
 
-                // Find a suitable region for this bonus
-                bool bonusPlaced = false;
-                for (int j = 0; j < validRegions.Count && !bonusPlaced; j++)
-                {
-                    int region = validRegions[j];
-                    int habitatIndex = Math.Abs(planet.Habitat[region]);
-                    string habitatName = _HabitatTypes[habitatIndex].Name;
+                // Pick a random matching region (instead of always the lowest-numbered one)
+                List<int> matching = validRegions
+                    .Where(r => selectedBonus.AllowedHabitats.Contains(_HabitatTypes[Math.Abs(planet.Habitat[r])].Type))
+                    .ToList();
+                int region = matching[_rand.Next(matching.Count)];
 
-                    // Check if this habitat matches the bonus requirements
-                    if (selectedBonus.AllowedHabitats.Contains(habitatName))
-                    {
-                        // Place the bonus
-                        planet.RegionBonusRegions[region] = selectedBonusIndex;
-                        planet.RegionBonuses.Add(selectedBonus.Name);
-                        selectedBonusIndices.Add(selectedBonusIndex);
-                        validRegions.RemoveAt(j);
-                        bonusPlaced = true;
+                planet.RegionBonusRegions[region] = selectedBonusIndex;
+                planet.RegionBonuses.Add(selectedBonus.Name);
+                selectedBonusIndices.Add(selectedBonusIndex);
+                validRegions.Remove(region);
 
-                        System.Diagnostics.Debug.WriteLine($"Placed {selectedBonus.Name} in Region {region} ({habitatName}) on {planet.Name}");
-                    }
-                }
+                System.Diagnostics.Debug.WriteLine($"Placed {selectedBonus.Name} in Region {region} on {planet.Name}");
             }
             System.Diagnostics.Debug.WriteLine($"Assigned {selectedBonusIndices.Count} bonuses to {planet.Name} (Target: {targetBonuses}, Max: {maxBonuses})");
         }
@@ -182,23 +177,20 @@ namespace BroadenHorizons
                     var bonus = _regionBonusTypes[bonusIndex];
                     switch (bonus.BonusType)
                     {
-                        case "Food":
+                        case ResourceType.Food:
                             result.Food += bonus.BaseBonus;
-                            result.BreakdownText.Add($"{bonus.Name} (Region {t}): +{bonus.BaseBonus} Food");
                             break;
-                        case "Materials":
+                        case ResourceType.Materials:
                             result.Materials += bonus.BaseBonus;
-                            result.BreakdownText.Add($"{bonus.Name} (Region {t}): +{bonus.BaseBonus} Materials");
                             break;
-                        case "Science":
+                        case ResourceType.Science:
                             result.Science += bonus.BaseBonus;
-                            result.BreakdownText.Add($"{bonus.Name} (Region {t}): +{bonus.BaseBonus} Science");
                             break;
-                        case "Energy":
+                        case ResourceType.Energy:
                             result.Energy += bonus.BaseBonus;
-                            result.BreakdownText.Add($"{bonus.Name} (Region {t}): +{bonus.BaseBonus} Energy");
                             break;
                     }
+                    result.AddLine(bonus.BonusType, $"{bonus.Name} (Region {t}): +{bonus.BaseBonus} {bonus.BonusType}");
                 }
             }
         }
@@ -216,7 +208,7 @@ namespace BroadenHorizons
             return "";
         }
 
-        public void DrawRegionBonus(Planet planet, int regionIndex, Vector2 hexCenter, SpriteBatch spriteBatch, Dictionary<int, Texture2D> textures)
+        public void DrawRegionBonus(Planet planet, int regionIndex, Vector2 hexCenter, SpriteBatch spriteBatch, Dictionary<TextureId, Texture2D> textures)
         {
             int bonusIndex = planet.RegionBonusRegions[regionIndex];
             if (bonusIndex >= 0)

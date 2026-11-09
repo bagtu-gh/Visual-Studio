@@ -63,6 +63,7 @@ namespace BroadenHorizons
             int[] neighbors,
             Random rand,
             RegionBonusManager regionBonusManager,
+            GameSettings settings,
             bool isStartingPlanet)
         {
             // Name
@@ -210,9 +211,9 @@ namespace BroadenHorizons
             if (isStartingPlanet)
             {
                 planet.Habitat[0] = 0;
-                planet.Food = Constants.STARTING_FOOD;
-                planet.Mat = Constants.STARTING_MATERIALS;
-                planet.Energy = Constants.STARTING_ENERGY;
+                planet.Food = settings.StartingFood;
+                planet.Mat = settings.StartingMaterials;
+                planet.Energy = settings.StartingEnergy;
                 planet.Status = PlanetStatus.Owned;
                 planet.Population = Constants.STARTING_POPULATION;
                 planet.HabitatPopulated[0] = true;

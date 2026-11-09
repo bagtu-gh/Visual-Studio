@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace BroadenHorizons
 {
-    public class ShipManager(List<TurnAction> turnAction, Planet[] planets, List<Tech> techs, MessageManager messageManager)
+    public class ShipManager(List<TurnAction> turnAction, Planet[] planets, List<Tech> techs, MessageManager messageManager, RuntimeState runtime)
     {
         private readonly List<TurnAction> _turnAction = turnAction;
         private readonly Planet[] _planets = planets;
@@ -25,7 +25,7 @@ namespace BroadenHorizons
         {
             var startingShip = new Ship
             {
-                ID = Constants.NEXT_ID++,
+                ID = runtime.AllocateId(),
                 Name = "Probe 1",
                 TypeIndex = ShipTypeEnum.Probe,
                 AssignedPlanet = planetId,
@@ -35,7 +35,7 @@ namespace BroadenHorizons
             _ships.Add(startingShip);
             /*var startingShip2 = new Ship
             {
-                Id = Constants.NEXT_ID++,
+                Id = runtime.AllocateId(),
                 Name = "Colony Ship 2",
                 TypeIndex = ShipTypeEnum.ColonyShip,
                 AssignedPlanet = planetId,
@@ -45,7 +45,7 @@ namespace BroadenHorizons
             _ships.Add(startingShip2);
             /*var startingShip3 = new Ship
             {
-                Id = Constants.NEXT_ID++,
+                Id = runtime.AllocateId(),
                 Name = "Freighter 1",
                 TypeIndex = ShipTypeEnum.Freighter,
                 AssignedPlanet = planetId,
@@ -86,10 +86,15 @@ namespace BroadenHorizons
         {
             _planets[planetId].Mat -= st.MatCost;
 
+            // Unique, per-type number (the old name used the id counter after it had been incremented).
+            int number = 1;
+            while (_ships.Any(s => s.Name == $"{st.Name} {number}"))
+                number++;
+
             Ship ship = new Ship
             {
-                ID = Constants.NEXT_ID++,
-                Name = $"{st.Name} {Constants.NEXT_ID}",
+                ID = runtime.AllocateId(),
+                Name = $"{st.Name} {number}",
                 TypeIndex = st.Type,
                 AssignedPlanet = planetId,
                 Status = ShipStatus.UnderConstruction
@@ -228,6 +233,18 @@ namespace BroadenHorizons
         {
             var targetPlanet = _planets[ship.TargetPlanet];
 
+            // Another colony ship may have arrived first: reinforce instead of wiping the existing colony.
+            if (targetPlanet.Status == PlanetStatus.Owned)
+            {
+                targetPlanet.Population += Constants.COLONY_POPULATION_COST;
+                targetPlanet.Food += Constants.COLONY_FOOD_CARGO;
+                targetPlanet.Mat += Constants.COLONY_MATERIAL_CARGO;
+                targetPlanet.Energy += Constants.COLONY_STARTING_ENERGY;
+                messages.Add($"Colony ship reinforced {targetPlanet.Name} with {Constants.COLONY_POPULATION_COST} colonists.");
+                _ships.Remove(ship);
+                return;
+            }
+
             targetPlanet.Status = PlanetStatus.Owned;
             targetPlanet.Habitat[0] = 0; // City
             targetPlanet.HabitatPopulated[0] = true;
@@ -279,7 +296,7 @@ namespace BroadenHorizons
 
             int oldTemp = planet.Temperature;
             int delta = 0;
-            var range = GameData.TemperatureRanges.FirstOrDefault(tr => tr.Name.Equals("Temperate", StringComparison.OrdinalIgnoreCase));
+            var range = GameData.TemperateRange;
 
             if (planet.Temperature > range.MaxTemp)
             {
@@ -348,9 +365,9 @@ namespace BroadenHorizons
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
                         new Vector2(_planets[i].XPos, _planets[i].YPos)
                     );
-                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypes[ship.TypeIndex.GetHashCode()].Speed);
+                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
-                    int energyNeeded = turnsNeeded * GameData.ShipTypes[ship.TypeIndex.GetHashCode()].EnergyperTurn;
+                    int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
                     string optionString = $"{_planets[i].Name} ({distance:0} units) Turns to come back: {turnsNeeded * 2} Energy: {energyNeeded * 2}";
 
                     planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded * 2 <= _planets[ship.AssignedPlanet].Energy, optionString));
@@ -392,9 +409,9 @@ namespace BroadenHorizons
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
                         new Vector2(_planets[i].XPos, _planets[i].YPos)
                     );
-                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypes[ship.TypeIndex.GetHashCode()].Speed);
+                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
-                    int energyNeeded = turnsNeeded * GameData.ShipTypes[ship.TypeIndex.GetHashCode()].EnergyperTurn;
+                    int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
                     string optionString = $"{_planets[i].Name} ({distance:0} units) Turns to arrive: {turnsNeeded} Energy: {energyNeeded}";
                     planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded <= _planets[ship.AssignedPlanet].Energy, optionString));
                 }
@@ -431,9 +448,9 @@ namespace BroadenHorizons
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
                         new Vector2(_planets[i].XPos, _planets[i].YPos)
                     );
-                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypes[ship.TypeIndex.GetHashCode()].Speed);
+                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
-                    int energyNeeded = turnsNeeded * GameData.ShipTypes[ship.TypeIndex.GetHashCode()].EnergyperTurn;
+                    int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
                     string optionString = $"{_planets[i].Name} ({distance:0} units) Temp: {_planets[i].Temperature} Turns: {turnsNeeded} Energy: {energyNeeded}";
 
                     planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded <= _planets[ship.AssignedPlanet].Energy, optionString));
@@ -469,7 +486,7 @@ namespace BroadenHorizons
             var originPlanet = _planets[ship.AssignedPlanet];
             int maxFood = originPlanet.Food;
             int maxMat = originPlanet.Mat;
-            int capacity = GameData.ShipTypes[ship.TypeIndex.GetHashCode()].Capacity;
+            int capacity = GameData.ShipTypesByType[ship.TypeIndex].Capacity;
 
             _messageManager.ShowFreighterCargoSelection($"Select cargo for freighter to {_planets[targetPlanet].Name} (Capacity: {capacity})", maxFood, maxMat, capacity, (foodAmount, matAmount) =>
             {
@@ -533,9 +550,9 @@ namespace BroadenHorizons
                         new Vector2(_planets[i].XPos, _planets[i].YPos)
                     );
 
-                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypes[ship.TypeIndex.GetHashCode()].Speed);
+                    int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
-                    int energyNeeded = turnsNeeded * GameData.ShipTypes[ship.TypeIndex.GetHashCode()].EnergyperTurn;
+                    int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
 
                     bool canLaunch = CanLaunchColonyShip(ship, i, energyNeeded, out _);
 
@@ -556,7 +573,7 @@ namespace BroadenHorizons
 
             if (!planetData.Any(data => data.CanLaunch))
             {
-                _messageManager.Show("Not enough energy to reach any explored planet with this colony ship.", MessageType.Info, null, "WARNING");
+                _messageManager.Show("No planet can receive this colony ship right now (not enough energy, or another colony ship is already on its way).", MessageType.Info, null, "WARNING");
                 return;
             }
 
@@ -620,6 +637,13 @@ namespace BroadenHorizons
                 return false;
             }
 
+            if (_ships.Any(s => s != ship && s.TypeIndex == ShipTypeEnum.ColonyShip &&
+                                s.Status == ShipStatus.InTransit && s.TargetPlanet == targetPlanet))
+            {
+                reason = "Another colony ship is already heading to this planet.";
+                return false;
+            }
+
             var origin = _planets[ship.AssignedPlanet];
 
             if (origin.Energy < energyCost)
@@ -642,7 +666,7 @@ namespace BroadenHorizons
             }
 
             var origin = _planets[ship.AssignedPlanet];
-            int freePopulation = Functions.GetPlanetPopulation(origin, "Unassigned");
+            int freePopulation = Functions.GetPlanetPopulation(origin, PopulationAllocationType.Unassigned);
 
             if (freePopulation < Constants.COLONY_POPULATION_COST || origin.Food < Constants.COLONY_FOOD_CARGO || origin.Mat < Constants.COLONY_MATERIAL_CARGO)
             {
@@ -693,16 +717,16 @@ namespace BroadenHorizons
                 switch (ship.TypeIndex)
                 {
                     case ShipTypeEnum.Probe:
-                        ShowProbeLaunchMenu(ship, Constants.TURN);
+                        ShowProbeLaunchMenu(ship, runtime.Turn);
                         break;
                     case ShipTypeEnum.ColonyShip:
-                        ShowColonyLaunchMenu(ship, Constants.TURN);
+                        ShowColonyLaunchMenu(ship, runtime.Turn);
                         break;
                     case ShipTypeEnum.Freighter:
-                        ShowFreighterLaunchMenu(ship, Constants.TURN);
+                        ShowFreighterLaunchMenu(ship, runtime.Turn);
                         break;
                     case ShipTypeEnum.Terraformer:
-                        ShowTerraformerLaunchMenu(ship, Constants.TURN);
+                        ShowTerraformerLaunchMenu(ship, runtime.Turn);
                         break;
                 }
             }
@@ -713,7 +737,8 @@ namespace BroadenHorizons
             else if (ship.Status == ShipStatus.UnderConstruction)
             {
                 var ta = turnActions.FirstOrDefault(t => t.ID == ship.ID);
-                messageManager.Show($"Your {ship.Name} is being built. They will be available at turn {ta.TurnFinal}", MessageType.Info, null, "INFO");
+                string when = ta != null ? $"They will be available at turn {ta.TurnFinal}" : "It will be available soon";
+                messageManager.Show($"Your {ship.Name} is being built. {when}", MessageType.Info, null, "INFO");
             }
         }
     }

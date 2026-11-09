@@ -7,7 +7,7 @@ namespace BroadenHorizons
     {
         public int ID { get; set; } // Unique ID
         public string Name { get; set; }
-        public ShipTypeEnum TypeIndex { get; set; } // Index in GameData.ShipTypes
+        public ShipTypeEnum TypeIndex { get; set; }
         public int AssignedPlanet { get; set; }
         public ShipStatus Status { get; set; } = ShipStatus.Docked;
         public Vector2 CurrentPosition { get; set; }
@@ -37,7 +37,7 @@ namespace BroadenHorizons
         public int EnergyperTurn { get; set; }
         public int TurnsToBuild { get; set; }
         public int RequiredTech { get; set; } = -1;
-        public int TextureId { get; set; }
+        public TextureId TextureId { get; set; }
         public int Capacity { get; set; } = 0;
     }
 

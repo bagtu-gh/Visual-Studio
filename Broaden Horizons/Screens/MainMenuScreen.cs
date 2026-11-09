@@ -17,12 +17,16 @@ namespace BroadenHorizons.Screens
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
             _game.tooltipText = "";
-            if (!_game.WasKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.I))
+#if DEBUG
+            // Developer tool: runs 100 AI turns on the current game, so it is only compiled into Debug builds
+            // and needs Ctrl+I (a plain "I" used to start it by accident).
+            if (!_game.WasKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.LeftControl))
             {
                 var simulator = new AdvancedAISimulator(_game);
                 simulator.RunSimulation(100);
                 return;
             }
+#endif
 
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
@@ -37,7 +41,22 @@ namespace BroadenHorizons.Screens
 
                 if (newGameButton.Contains(mouse.Position))
                 {
-                    _game.CurrentState = BH.GameState.Preferences;
+                    if (_game.PrevState != BH.GameState.MainMenu)
+                    {
+                        _game._messageManager.Show("Start a new game? Unsaved progress will be lost.", MessageType.Confirm, result =>
+                        {
+                            if (result)
+                            {
+                                _game._preferencesScreen.SyncFromSettings();
+                                _game.CurrentState = BH.GameState.Preferences;
+                            }
+                        }, "NEW GAME", true);
+                    }
+                    else
+                    {
+                        _game._preferencesScreen.SyncFromSettings();
+                        _game.CurrentState = BH.GameState.Preferences;
+                    }
                 }
                 else if (loadGameButton.Contains(mouse.Position))
                 {
@@ -94,14 +113,10 @@ namespace BroadenHorizons.Screens
                     buttonRect,
                     buttonLabels[i],
                     buttonColor,
-                    _game._bitmapFont
+                    _game._bitmapFont,
+                    false,
+                    isSaveDisabled ? Color.DarkGray : Color.White
                 );
-                Vector2 textSize = _game._bitmapFont.MeasureString(buttonLabels[i]);
-                Vector2 textPos = new Vector2(
-                    x + (Constants.MENU_BUTTON_WIDTH - textSize.X) / 2,
-                    buttonYStart + (Constants.MENU_BUTTON_HEIGHT - textSize.Y) / 2
-                );
-                _game._spriteBatch.DrawString(_game._bitmapFont, buttonLabels[i], textPos, isSaveDisabled ? Color.DarkGray : Color.White);
             }
         }
     }
