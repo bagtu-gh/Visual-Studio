@@ -379,7 +379,7 @@ namespace BroadenHorizons
                 }
             }
 
-            return sb.ToString();
+            return sb.ToString().TrimEnd();
         }
     }
 }

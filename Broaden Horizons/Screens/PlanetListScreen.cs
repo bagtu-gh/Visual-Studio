@@ -38,6 +38,16 @@ namespace BroadenHorizons.Screens
         {
             _game.tooltipText = "";
 
+            // Top bar tooltips (per-planet food/materials/science/energy). These screens drew the bar
+            // but never asked it for a tooltip, nor drew one.
+            _game.mousePos = new Vector2(mouse.X, mouse.Y);
+            if (_game._topBar.HandleTopBarTooltips(TopBarRenderer.TopBarMode.Global, _game.mousePos, _game.State.Turn,
+                    _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction,
+                    null, _game._productionManager.BuildGlobalProductionTooltip, null, -1, out string topBarTooltip, out Vector2 topBarTooltipPos))
+            {
+                _game.tooltipText = topBarTooltip;
+            }
+
             if (keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape) ||
                 keyboard.IsKeyDown(Keys.P) && !_game.WasKeyDown(Keys.P) ||
                 keyboard.IsKeyDown(Keys.Enter) && !_game.WasKeyDown(Keys.Enter))
@@ -167,6 +177,9 @@ namespace BroadenHorizons.Screens
 
             // Restart normal drawing for footer
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+
+            // Tooltip goes last so it is drawn above everything (and outside the scissor area)
+            UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
         }
 
         private void DrawTableHeader(float x, float y)
