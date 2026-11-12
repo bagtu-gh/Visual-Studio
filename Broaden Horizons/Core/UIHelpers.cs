@@ -295,6 +295,11 @@ namespace BroadenHorizons
         {
             if (string.IsNullOrEmpty(text)) return;
 
+            // Texts built with StringBuilder.AppendLine end with a newline; MeasureString counts it as one more
+            // (empty) line, which showed up as a blank gap at the bottom of the tooltip.
+            text = text.TrimEnd('\r', '\n', ' ');
+            if (text.Length == 0) return;
+
             Vector2 size = font.MeasureString(text);
             Vector2 offset = new Vector2(10, 10);
             Vector2 tooltipSize = size + new Vector2(20, 20);
