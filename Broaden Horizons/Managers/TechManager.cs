@@ -72,7 +72,7 @@ namespace BroadenHorizons
         public void ProcessTurnResearch(int scienceProduced, List<string> summaryMessages, out bool techResearchedThisTurn)
         {
             techResearchedThisTurn = false;
-            _globalScience += scienceProduced;
+            _globalScience += (_currentResearch != -1) ? (int)Math.Ceiling(scienceProduced / 2.0) : scienceProduced;
 
             // Apply science to active research
             if (_currentResearch >= 0)

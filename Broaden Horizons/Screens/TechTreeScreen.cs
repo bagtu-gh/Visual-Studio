@@ -1,9 +1,5 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using MonoGame.Extended.BitmapFonts;
-using System;
-using System.Linq;
 
 namespace BroadenHorizons.Screens
 {
@@ -42,12 +38,16 @@ namespace BroadenHorizons.Screens
                 _initialized = false;
             }
 
-            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) TechScrollOffset.X -= Constants.SCROLL_SPEED;
-            if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) TechScrollOffset.X += Constants.SCROLL_SPEED;
+            if (keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right)) TechScrollOffset.X -= Constants.SCROLL_SPEED;
+            if (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left)) TechScrollOffset.X += Constants.SCROLL_SPEED;
 
             float minX = _game.Techs.Min(t => t.UiPosition.X);
             float maxX = _game.Techs.Max(t => t.UiPosition.X);
-            TechScrollOffset.X = MathHelper.Clamp(TechScrollOffset.X, Constants.TECH_TREE_HORIZ_MARGIN - minX, Constants.SCREEN_WIDTH - maxX - Constants.TECH_TREE_BOX_WIDTH - Constants.TECH_TREE_HORIZ_MARGIN);
+            float contentRight = maxX + Constants.TECH_TREE_BOX_WIDTH;
+            float maxOffset = Constants.TECH_TREE_HORIZ_MARGIN - minX;
+            float minOffset = Constants.SCREEN_WIDTH - Constants.TECH_TREE_HORIZ_MARGIN - contentRight;
+            if (minOffset > maxOffset) minOffset = maxOffset;
+            TechScrollOffset.X = MathHelper.Clamp(TechScrollOffset.X, minOffset, maxOffset);
 
             hoveredTech = -1;
             bool mouseClicked = mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released;
@@ -137,7 +137,7 @@ namespace BroadenHorizons.Screens
                 if ((t.ResearchProgress > 0 || t.IsInProgress) && !t.IsResearched)
                     tt += $"\nProgress: {t.ResearchProgress}/{t.Cost} ({(int)(MathHelper.Clamp((float)t.ResearchProgress / Math.Max(t.Cost, 1), 0f, 1f) * 100)}%)";
                 tt += t.Prerequisites.Count != 0 ? "\nPrerequisites: " + string.Join(", ", t.Prerequisites.Select(p => _game.Techs[p].Name)) : "";
-                tt += "\nUnlocks: " + Tech.GetItemsUnlockedByTech(t.ID);
+                tt += Tech.GetItemsUnlockedByTech(t.ID) != "" ? "\nUnlocks: " + Tech.GetItemsUnlockedByTech(t.ID) : "";
                 tt += Tech.GetBonusesUnlockedByTech(t.ID);
                 UIHelpers.DrawTooltip(_game._spriteBatch, tt, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
             }
