@@ -82,7 +82,7 @@ namespace BroadenHorizons.Screens
 
         public void Draw(GameTime gameTime)
         {
-            _game.GraphicsDevice.Clear(Color.Black);
+            _game.GraphicsDevice.Clear(Color.Ivory);
 
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
