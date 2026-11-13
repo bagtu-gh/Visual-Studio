@@ -49,8 +49,7 @@ namespace BroadenHorizons.Screens
             }
 
             if (keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape) ||
-                keyboard.IsKeyDown(Keys.P) && !_game.WasKeyDown(Keys.P) ||
-                keyboard.IsKeyDown(Keys.Enter) && !_game.WasKeyDown(Keys.Enter))
+                keyboard.IsKeyDown(Keys.P) && !_game.WasKeyDown(Keys.P))
             {
                 _game.CurrentState = BH.GameState.GalaxyMap;
                 return;

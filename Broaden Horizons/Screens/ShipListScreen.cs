@@ -37,7 +37,7 @@ namespace BroadenHorizons.Screens
             }
 
             if (keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape) ||
-                keyboard.IsKeyDown(Keys.L) && !_game.WasKeyDown(Keys.L))
+                keyboard.IsKeyDown(Keys.I) && !_game.WasKeyDown(Keys.I))
             {
                 _game.CurrentState = _game.PrevState == BH.GameState.PlanetScreen
                     ? BH.GameState.PlanetScreen
