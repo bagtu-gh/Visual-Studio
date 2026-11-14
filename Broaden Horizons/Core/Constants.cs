@@ -25,7 +25,9 @@ namespace BroadenHorizons
         // Planet Menu
         public const int UNIT_MENU_X = 25;
         public const int UNIT_MENU_START_Y = 110;
-        public const int UNIT_MENU_ROW_HEIGHT = 100;
+        public const int UNIT_MENU_ROW_HEIGHT = 80;           // height of a row in the scrollable side menus (9 rows fit on screen)
+        public const int UNIT_GRID_ICON_SIZE = 90;            // pixel height the unit icons on the region grid are scaled from (was ROW_HEIGHT - PADDING)
+        public const int UNIT_MENU_PANEL_WIDTH = 300;         // width of the left menu (clipping and mouse wheel zone)
         public const int UNIT_MENU_PADDING = 10;
         public const float UNEXPLORED_SCALE = 0.08f;
         public const float UNIT_GRID_SCALE = 0.45f;
