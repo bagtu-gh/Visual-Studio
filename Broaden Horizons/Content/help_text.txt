@@ -5,13 +5,13 @@ Quick start
 - Open your home planet: explore with the Explorer, then populate new regions as population allows.
 - Pick a technology in the Tech Tree (T) as soon as you can; research only advances while one is selected.
 - Recruit a Builder, build improvements and staff them with matching workers.
-- Send your Probe to discover other planets, research Colonization Technology and settle your first colony.
+- Send a Probe to discover other planets, research Colonization Technology and settle your first colony.
 - Press E to end the turn; read the turn summary, it tells you what finished and what happened.
 
 Controls
 - H: open this guide from the galaxy map
 - E: end the turn (asks for confirmation; it warns you if research actions are available)
-- P: open the planet list (P or Escape to close it)
+- P: open the planet list (P, Enter or Escape to close it)
 - I: open the ship list (I or Escape to close it)
 - T: open the Tech Tree (Escape to go back)
 - L: view the turn log, newest turn first
@@ -43,7 +43,7 @@ New game settings
 Starting world
 - Your home planet is owned, temperate, and has 22 to 36 regions.
 - It begins with a populated City in its central region and 70 population.
-- One idle Explorer and one docked Probe are provided.
+- One idle Explorer and two docked Probes are provided.
 - Other planets have 12 to 36 regions and begin unexplored.
 - Planet locations are generated at least 150 map units apart.
 
@@ -155,13 +155,13 @@ Research
 Ships and colonization
 - Ships are built on owned planets and are recruited like units (one unit or ship per planet per turn). The Materials cost is paid when construction
   starts.
-- Probe: 50 Materials, 3 turns, speed 150, 1 Energy per turn, needs Colonization Basics. Probe missions reveal unexplored planets and return to
-  their home planet; the launch menu shows the round-trip time and the round-trip Energy cost for each target.
+- Probe: 30 Materials, 3 turns, speed 150, 1 Energy per turn, no upkeep, needs Colonization Basics. A probe flies one way to an unexplored planet,
+  reveals it on arrival and is lost; the launch menu shows the travel time and the Energy cost for each target.
 - Colony Ship: 200 Materials, 5 turns, speed 100, 6 Energy per turn, needs Colonization Technology.
 - Freighter: 125 Materials, 4 turns, speed 125, 3 Energy per turn, needs Freight Logistics. Freighters carry up to 50 total Food and Materials
   combined between owned planets.
 - Terraformer: 250 Materials, 6 turns, speed 80, 6 Energy per turn, needs Terraformation.
-- Ships cost Materials upkeep every turn once built (Probe 2, Colony Ship 4, Freighter 8, Terraformer 6).
+- Ships cost Materials upkeep every turn once built (Colony Ship 4, Freighter 8, Terraformer 6); probes have none.
 - Colony ships can settle an explored, unowned planet that no other colony ship is already heading to. Launching requires 75 unassigned population,
   12 Food, 8 Materials, and enough Energy for the trip.
 - A colonized planet becomes owned and starts with a populated City, 75 population, 12 Food, 8 Materials and 5 Energy. If another colony ship

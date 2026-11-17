@@ -85,6 +85,7 @@ namespace BroadenHorizons
             { StartingPreset.Abundant, new int[] {12, 10, 6, 15} }
         };
         public const int STARTING_POPULATION = 70;
+        public const int STARTING_PROBES = 1;   // probes are single use, so the game starts with a couple
         public const TextureId DEFAULT_PLANET_TEXTURE = TextureId.Planet;
 
         // Colony ship constants

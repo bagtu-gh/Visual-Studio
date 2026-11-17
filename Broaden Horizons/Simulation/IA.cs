@@ -312,10 +312,9 @@ namespace BroadenHorizons
                 return false;
 
             int turns = GetTravelTurns(ship.TypeIndex, planetId, target.index);
-            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
-            int roundTripEnergy = energy * 2;
+            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;   // one-way: probes are single use
 
-            if (Game.World.Planets[planetId].Energy < roundTripEnergy)
+            if (Game.World.Planets[planetId].Energy < energy)
                 return false;
 
             Game.Services.Ships.LaunchProbeShip(ship, new LaunchData

@@ -23,16 +23,18 @@ namespace BroadenHorizons
 
         public void StartingShips(int planetId)
         {
-            var startingShip = new Ship
+            for (int i = 1; i <= Constants.STARTING_PROBES; i++)
             {
-                ID = runtime.AllocateId(),
-                Name = "Probe 1",
-                TypeIndex = ShipTypeEnum.Probe,
-                AssignedPlanet = planetId,
-                Status = ShipStatus.Docked,
-                CurrentPosition = new Vector2(_planets[planetId].XPos, _planets[planetId].YPos)
-            };
-            _ships.Add(startingShip);
+                _ships.Add(new Ship
+                {
+                    ID = runtime.AllocateId(),
+                    Name = $"Probe {i}",
+                    TypeIndex = ShipTypeEnum.Probe,
+                    AssignedPlanet = planetId,
+                    Status = ShipStatus.Docked,
+                    CurrentPosition = new Vector2(_planets[planetId].XPos, _planets[planetId].YPos)
+                });
+            }
             /*var startingShip2 = new Ship
             {
                 Id = runtime.AllocateId(),
@@ -152,49 +154,23 @@ namespace BroadenHorizons
             }
         }
 
+        // A probe is single use: it flies to its target, surveys the planet on arrival and is lost.
         private void ProcessProbe(Ship ship, int currentTurn, List<string> messages)
         {
-            UpdateProbeMovement(ship, currentTurn);
+            UpdateLinearMovement(ship, currentTurn);
 
-            int midArrivalTurn = (ship.BeginTurnAction + ship.FinalTurnAction) / 2;
+            if (currentTurn < ship.FinalTurnAction)
+                return;
 
-            // Reached target
-            if (currentTurn == midArrivalTurn)
+            var targetPlanet = _planets[ship.TargetPlanet];
+
+            if (targetPlanet.Status == PlanetStatus.ProbeEnRoute)
             {
-                var targetPlanet = _planets[ship.TargetPlanet];
-
-                if (targetPlanet.Status == PlanetStatus.ProbeEnRoute)
-                {
-                    targetPlanet.Status = PlanetStatus.Explored;
-                }
-
-                messages.Add($"You have explored {targetPlanet.Name}.");
+                targetPlanet.Status = PlanetStatus.Explored;
             }
 
-            // Returned home
-            if (currentTurn == ship.FinalTurnAction)
-            {
-                var originPlanet = _planets[ship.AssignedPlanet];
-
-                ship.Status = ShipStatus.Docked;
-                ship.CurrentPosition = GetPlanetPosition(ship.AssignedPlanet);
-                ship.TargetPlanet = -1;
-
-                messages.Add($"{ship.Name} is back to {originPlanet.Name}.");
-            }
-        }
-
-        private void UpdateProbeMovement(Ship ship, int currentTurn)
-        {
-            var origin = GetPlanetPosition(ship.AssignedPlanet);
-            var target = GetPlanetPosition(ship.TargetPlanet);
-
-            float progress = GetProgress(ship, currentTurn);
-
-            ship.CurrentPosition =
-                progress <= 0.5f
-                    ? Vector2.Lerp(origin, target, progress * 2f)
-                    : Vector2.Lerp(target, origin, (progress - 0.5f) * 2f);
+            messages.Add($"You have explored {targetPlanet.Name}. {ship.Name} was lost on arrival.");
+            _ships.Remove(ship);
         }
 
         private void ProcessFreighter(Ship ship, int currentTurn, List<string> messages)
@@ -368,9 +344,9 @@ namespace BroadenHorizons
                     int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
                     int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
-                    string optionString = $"{_planets[i].Name} ({distance:0} units) Turns to come back: {turnsNeeded * 2} Energy: {energyNeeded * 2}";
+                    string optionString = $"{_planets[i].Name} ({distance:0} units) Turns to arrive: {turnsNeeded} Energy: {energyNeeded}";
 
-                    planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded * 2 <= _planets[ship.AssignedPlanet].Energy, optionString));
+                    planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded <= _planets[ship.AssignedPlanet].Energy, optionString));
                 }
             }
 
@@ -683,31 +659,29 @@ namespace BroadenHorizons
 
         public void LaunchProbeShip(Ship ship, LaunchData data, List<int> loadUnits = null)
         {
-            // Compute round-trip values (one-way from data)
-            int oneWayTurns = Math.Max(1, data.TurnsNeeded);
-            int oneWayEnergy = Math.Max(0, data.EnergyNeeded);
-            int roundTripTurns = oneWayTurns * 2;
-            int roundTripEnergy = oneWayEnergy * 2;
+            // One-way trip: the probe is lost on arrival, so only the way there is paid
+            int travelTurns = Math.Max(1, data.TurnsNeeded);
+            int travelEnergy = Math.Max(0, data.EnergyNeeded);
 
             // Check energy on origin planet (deduct from AssignedPlanet)
-            if (_planets[ship.AssignedPlanet].Energy < roundTripEnergy)
+            if (_planets[ship.AssignedPlanet].Energy < travelEnergy)
             {
                 _messageManager.Show("Not enough energy to launch!", MessageType.Info, null, "WARNING", true);
                 return;
             }
 
-            _planets[ship.AssignedPlanet].Energy -= roundTripEnergy;
+            _planets[ship.AssignedPlanet].Energy -= travelEnergy;
 
             ship.BeginTurnAction = data.Turn;
             ship.TargetPlanet = data.TargetPlanet;
             ship.Status = ShipStatus.InTransit;
-            ship.FinalTurnAction = data.Turn + roundTripTurns;
+            ship.FinalTurnAction = data.Turn + travelTurns;
 
             if (_planets[ship.TargetPlanet].Status == PlanetStatus.Unexplored)
             {
                 _planets[ship.TargetPlanet].Status = PlanetStatus.ProbeEnRoute;
             }
-            _messageManager.Show($"Probe launched to {_planets[ship.TargetPlanet].Name}.\nIt will arrive there in {oneWayTurns} turns and come back at turn {ship.FinalTurnAction}", MessageType.Info, null, "INFO");
+            _messageManager.Show($"Probe launched to {_planets[ship.TargetPlanet].Name}.\nIt will arrive there at turn {ship.FinalTurnAction} and will be lost after surveying it.", MessageType.Info, null, "INFO");
         }
 
         public void HandleShipClicked(Ship ship, List<TurnAction> turnActions, Planet[] planets, MessageManager messageManager)

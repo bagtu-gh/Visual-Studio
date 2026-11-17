@@ -1,8 +1,4 @@
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
 using Microsoft.Xna.Framework;
-using System;
 
 namespace BroadenHorizons
 {
@@ -130,7 +126,7 @@ namespace BroadenHorizons
 
         public static readonly List<ShipType> ShipTypes =
         [
-            new ShipType { Name = "Probe", MatCost = 50, MaintCost = 2, Speed = 150, EnergyperTurn = 1, TurnsToBuild = 3, RequiredTech = 0, TextureId = TextureId.Probe, Type = ShipTypeEnum.Probe, Capacity = 0 },
+            new ShipType { Name = "Probe", MatCost = 30, MaintCost = 0, Speed = 150, EnergyperTurn = 1, TurnsToBuild = 3, RequiredTech = 0, TextureId = TextureId.Probe, Type = ShipTypeEnum.Probe, Capacity = 0 },
             new ShipType { Name = "Colony Ship", MatCost = 200, MaintCost = 4, Speed = 100, EnergyperTurn = 6, TurnsToBuild = 5, RequiredTech = 9, TextureId = TextureId.ColonyShip, Type = ShipTypeEnum.ColonyShip, Capacity = 0 },
             new ShipType { Name = "Freighter", MatCost = 125, MaintCost = 8, Speed = 125, EnergyperTurn = 3, TurnsToBuild = 4, RequiredTech = 15, TextureId = TextureId.Freighter, Type = ShipTypeEnum.Freighter, Capacity = 50 },
             new ShipType { Name = "Terraformer", MatCost = 250, MaintCost = 6, Speed = 80, EnergyperTurn = 6, TurnsToBuild = 6, RequiredTech = 16, TextureId = TextureId.Terraformer, Type = ShipTypeEnum.Terraformer, Capacity = 0 },
