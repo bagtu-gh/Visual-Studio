@@ -141,7 +141,7 @@ namespace BroadenHorizons
 
         public static readonly List<Tech> Technologies =
         [
-            new Tech { ID = 0, Name = "Colonization Basics", Description = "Fundamental settlement knowledge", Cost = 15, MinScience = 0, Prerequisites = [], BonusUnlocks = [], GridPosition = new Vector2(1, 7) },
+            new Tech { ID = 0, Name = "Colonization Basics", Description = "Fundamental settlement knowledge", Cost = 10, MinScience = 0, Prerequisites = [], BonusUnlocks = [], GridPosition = new Vector2(1, 7) },
             new Tech { ID = 1, Name = "Industrial Mining", Description = "Improved resource extraction techniques", Cost = 50, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new HabitatBonus { Habitat = HabitatTypeEnum.Mountains, MatProd = 1 }], GridPosition = new Vector2(2, 1) },
             new Tech { ID = 2, Name = "Research Methods", Description = "Foundations of scientific inquiry", Cost = 30, MinScience = 0, Prerequisites = [0], BonusUnlocks = [new HabitatBonus { Habitat = HabitatTypeEnum.Desert, SciProd = 1 }, new HabitatBonus { Habitat = HabitatTypeEnum.Ruins, SciProd = 1 }], GridPosition = new Vector2(2, 4) },
             new Tech { ID = 3, Name = "Construction Techniques", Description = "Enhanced building practices", Cost = 60, MinScience = 20, Prerequisites = [0], BonusUnlocks = [], GridPosition = new Vector2(2, 8) },
@@ -173,7 +173,6 @@ namespace BroadenHorizons
         ];
 
 
-        // Rounded 5%/10%/20% style changes, never less than 1 so the message can always state a real amount.
         private static int Percent(int value, double fraction) =>
             Math.Max(1, (int)Math.Round(value * fraction, MidpointRounding.AwayFromZero));
 

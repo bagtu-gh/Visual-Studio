@@ -38,6 +38,7 @@ namespace BroadenHorizons
         internal MessageManager _messageManager;
         internal EndTurnManager _endTurnManager;
         internal EventManager _eventManager;
+        internal PlanetActions _planetActions;
         internal Vector2 ScrollOffset = Vector2.Zero;
         public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
         public enum SaveLoadMode { Load, Save }
@@ -161,6 +162,7 @@ namespace BroadenHorizons
             //_graphics.IsFullScreen = true;
 
             _regionBonusManager = new RegionBonusManager(Rand, new List<HabitatType>());
+            _planetActions = new PlanetActions(() => Session);
             _planetScreen = new PlanetScreen(this);
             _galaxyMapScreen = new GalaxyMapScreen(this);
             _mainMenuScreen = new MainMenuScreen(this);

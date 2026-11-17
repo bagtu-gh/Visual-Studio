@@ -12,11 +12,7 @@ namespace BroadenHorizons.Screens
     {
         private readonly BH _game;
         private bool showRegionNumber = true;
-        private int SelectedUnitID = -1;
-        private int SelectedRegion = -1;
-        private List<int> PossibleDestinations = [];
-        private List<int> availableUnitIndices = [];
-        private List<int> availableImprovementIndices = [];
+        private readonly PlanetInteraction _interaction;
 
         // Vertical scroll (in pixels) of the left (units/ships on the planet) and right (recruitable) menus
         private float _unitMenuScroll;
@@ -26,16 +22,13 @@ namespace BroadenHorizons.Screens
         public PlanetScreen(BH game)
         {
             _game = game;
+            _interaction = new PlanetInteraction(game);
         }
 
         /// <summary>Clears unit/region selection (called when a game is started or loaded).</summary>
         public void ResetSelection()
         {
-            SelectedUnitID = -1;
-            SelectedRegion = -1;
-            PossibleDestinations.Clear();
-            availableUnitIndices.Clear();
-            availableImprovementIndices.Clear();
+            _interaction.Reset();
             _unitMenuScroll = 0f;
             _recruitMenuScroll = 0f;
             _menuPlanet = -1;
@@ -118,10 +111,8 @@ namespace BroadenHorizons.Screens
                 {
                     _game.CurrentState = BH.GameState.GalaxyMap;
                     _game.CurrentPlanet = -1;
-                    SelectedUnitID = -1;
-                    SelectedRegion = -1;
-                    PossibleDestinations.Clear();
-                    availableImprovementIndices.Clear();
+                    _interaction.Reset();
+                    return; // leaving the planet: nothing else on this screen may run this frame
                 }
 
                 if (keyboard.IsKeyDown(Keys.Tab) && !_game.WasKeyDown(Keys.Tab))
@@ -131,362 +122,42 @@ namespace BroadenHorizons.Screens
 
                 if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
                 {
-                    List<Unit> unitsOnPlanet = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet);
-                    List<Ship> shipsOnPlanet = _game._shipManager.GetShipsOnPlanet(_game.CurrentPlanet);
-                    //Available menu clicked
-                    if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_ROW_HEIGHT + Constants.UNIT_MENU_X - Constants.UNIT_MENU_PADDING)
+                    HandleClick(mouse);
+                }
+            }
+        }
+
+        // Works out WHAT was clicked (a row of one of the two menus, or the planet surface).
+        // What the click means, and the rules behind it, are in PlanetInteraction and PlanetActions.
+        private void HandleClick(MouseState mouse)
+        {
+            // Left menu (units and ships on the planet): only the icon column reacts
+            if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_ROW_HEIGHT + Constants.UNIT_MENU_X - Constants.UNIT_MENU_PADDING)
+            {
+                int rows = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet).Count +
+                           _game._shipManager.GetShipsOnPlanet(_game.CurrentPlanet).Count;
+                for (int i = 0; i < rows; i++)
+                {
+                    float rowTop = Constants.UNIT_MENU_START_Y + Constants.UNIT_MENU_ROW_HEIGHT * i - _unitMenuScroll;
+                    // rows scrolled above the menu area are clipped, so they must not react to clicks either
+                    if (mouse.Y >= Constants.UNIT_MENU_START_Y && mouse.Y >= rowTop && mouse.Y <= rowTop + Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING)
                     {
-                        //Unit or ship clicked
-                        int totalUnits = unitsOnPlanet.Count;
-                        int totalShips = shipsOnPlanet.Count;
-                        for (int i = 0; i < totalUnits + totalShips; i++)
-                        {
-                            float rowTop = Constants.UNIT_MENU_START_Y + Constants.UNIT_MENU_ROW_HEIGHT * i - _unitMenuScroll;
-                            // rows scrolled above the menu area are clipped, so they must not react to clicks either
-                            if (mouse.Y >= Constants.UNIT_MENU_START_Y && mouse.Y >= rowTop && mouse.Y <= rowTop + Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING)
-                            {
-                                //Unit clicked
-                                if (i < totalUnits)
-                                {
-                                    SelectedUnitID = -1;
-                                    PossibleDestinations.Clear();
-                                    SelectedUnitID = unitsOnPlanet[i].ID;
-                                    _game._unitManager.HandleUnitClicked(
-                                        unitsOnPlanet[i],
-                                        _game.CurrentPlanet,
-                                        _game.TurnActions,
-                                        _game.UnitTypes,
-                                        _game.PlanetImprovements,
-                                        _game.Planets[_game.CurrentPlanet],
-                                        _game.Neighbors,
-                                        _game.HabitatTypes,
-                                        ref SelectedUnitID,
-                                        ref PossibleDestinations,
-                                        _game._messageManager
-                                    );
-                                    break;
-                                }
-                                else //Ship clicked
-                                {
-                                    SelectedUnitID = -1;
-                                    PossibleDestinations.Clear();
-                                    Ship ship = shipsOnPlanet[i - totalUnits];
-                                    _game._shipManager.HandleShipClicked(
-                                        ship,
-                                        _game.TurnActions,
-                                        _game.Planets,
-                                        _game._messageManager
-                                    );
-                                }
-                            }
-                        }
-                    }
-                    //Recruit menu clicked
-                    else if (mouse.X >= Constants.RECRUIT_MENU_X && mouse.X <= Constants.RECRUIT_MENU_X + 200 && _game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
-                    {
-                        if (mouse.Y < Constants.UNIT_MENU_START_Y)
-                            return;
-                        int index = (int)((mouse.Y - Constants.UNIT_MENU_START_Y + _recruitMenuScroll) / Constants.UNIT_MENU_ROW_HEIGHT);
-                        //Available units to recruit
-                        availableUnitIndices.Clear();
-                        availableUnitIndices = UnitManager.GetAvailableUnitTypes(_game.Techs);
-
-                        if (index >= 0 && index < availableUnitIndices.Count)
-                        {
-                            int unitIndex = availableUnitIndices[index];
-                            UnitType unit = _game.UnitTypes[unitIndex];
-                            if (_game.hasRecruitedThisTurn[_game.CurrentPlanet])
-                            {
-                                _game._messageManager.Show("Only one unit/ship can be recruited per turn on this planet", MessageType.Info, null, "INFO");
-                            }
-                            else if (_game.Planets[_game.CurrentPlanet].Food >= unit.FoodCost &&
-                                     _game.Planets[_game.CurrentPlanet].Mat >= unit.MatCost &&
-                                     Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], PopulationAllocationType.Unassigned) >= unit.PopCost)
-                            {
-                                _game._messageManager.Show($"Recruit {unit.Name}?\nIt will cost {unit.FoodCost} food, {unit.MatCost} materials\nand {unit.PopCost} population and take {unit.RecruitTurns} turns to be available", MessageType.Confirm, result =>
-                                {
-                                    if (result)
-                                    {
-                                        UnitType unit = _game.UnitTypes[unitIndex];
-                                        _game._unitManager.RecruitUnit(_game.CurrentPlanet, unitIndex, _game.State.Turn);
-                                        _game.hasRecruitedThisTurn[_game.CurrentPlanet] = true;
-                                    }
-                                }, "CONFIRMATION");
-                            }
-                            else
-                            {
-                                _game._messageManager.Show("The planet does not have enough resources", MessageType.Info, null, "INFO");
-                            }
-                            return;
-                        }
-                        //Available ships to recruit
-                        int lastIndex = availableUnitIndices.Count;
-                        availableUnitIndices.Clear();
-                        List<int> availableShips = _game._shipManager.GetAvailableShipTypes();
-
-                        if (index >= lastIndex && index < lastIndex + availableShips.Count)
-                        {
-                            int shipIndex = availableShips[index - lastIndex];
-                            ShipType shipType = GameData.ShipTypes[shipIndex];
-
-                            if (_game.hasRecruitedThisTurn[_game.CurrentPlanet])
-                            {
-                                _game._messageManager.Show("Only one unit/ship can be recruited per turn on this planet", MessageType.Info, null, "INFO");
-                                _game.requireMouseRelease = true;
-                            }
-                            else if (_game.Planets[_game.CurrentPlanet].Mat >= shipType.MatCost)
-                            {
-                                _game._messageManager.Show($"Recruit {shipType.Name}?\nIt will cost {shipType.MatCost} materials\nand take {shipType.TurnsToBuild} turns to be available", MessageType.Confirm, result =>
-                                {
-                                    if (result)
-                                    {
-                                        _game._shipManager.StartBuildingShip(_game.CurrentPlanet, shipType, _game.State.Turn);
-                                        _game.hasRecruitedThisTurn[_game.CurrentPlanet] = true;
-                                    }
-                                }, "CONFIRMATION");
-                                _game.requireMouseRelease = true;
-                            }
-                            else
-                            {
-                                _game._messageManager.Show("The planet does not have enough resources", MessageType.Info, null, "INFO");
-                                _game.requireMouseRelease = true;
-                            }
-                        }
-                    }
-                    //Region clicked
-                    else
-                    {
-                        int clickedReg = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
-                        if (clickedReg != -1 && _game.Planets[_game.CurrentPlanet].Habitat[clickedReg] >= 0)
-                        {
-                            SelectedRegion = clickedReg;
-                        }
-                        else
-                        {
-                            SelectedRegion = -1;
-                        }
-
-                        if (SelectedUnitID != -1)
-                        {
-                            if (clickedReg != -1 && PossibleDestinations.Contains(clickedReg))
-                            {
-                                int n = _game.CurrentPlanet;
-                                Unit selectedUnit = _game._unitManager.GetUnitById(SelectedUnitID);
-                                if (selectedUnit == null || selectedUnit.Planet != n)
-                                {
-                                    SelectedUnitID = -1;
-                                    PossibleDestinations.Clear();
-                                    return;
-                                }
-                                int currentReg = selectedUnit.Region;
-                                UnitTypeEnum unitCode = selectedUnit.Type;
-                                int hab = _game.Planets[n].Habitat[clickedReg];
-                                int imp = _game.Planets[n].Improvements[clickedReg];
-                                //Build Improvement
-                                if (clickedReg == currentReg && unitCode == UnitTypeEnum.Builders && hab >= 0 && imp == -1)
-                                {
-                                    availableImprovementIndices.Clear();
-                                    string habitatName = _game.HabitatTypes[Math.Abs(_game.Planets[n].Habitat[clickedReg])].Name;
-                                    for (int j = 0; j < _game.PlanetImprovements.Count; j++)
-                                    {
-                                        PlanetImprovement improvement = _game.PlanetImprovements[j];
-                                        if (improvement.RequiredTech != -1 && !_game.Techs[improvement.RequiredTech].IsResearched) continue;
-                                        if (improvement.AllowedHabitat != _game.HabitatTypes[Math.Abs(_game.Planets[n].Habitat[clickedReg])].Type) continue;
-                                        availableImprovementIndices.Add(j);
-                                    }
-
-                                    if (availableImprovementIndices.Count == 0)
-                                    {
-                                        _game._messageManager.Show($"No improvement available for {habitatName}", MessageType.Info, null, "INFO");
-                                        _game.requireMouseRelease = true;
-                                    }
-                                    else if (availableImprovementIndices.Count == 1)
-                                    {
-                                        int improvementIdxSingle = availableImprovementIndices[0];
-                                        PlanetImprovement improvement = _game.PlanetImprovements[improvementIdxSingle];
-                                        if (_game.Planets[n].Mat >= improvement.MatCost)
-                                        {
-                                            _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete\nand it will cost {improvement.MatCost} materials.\nUpon completion, it will yield {improvement.FoodProd} food, {improvement.MatProd} materials,\nand {improvement.SciProd} science", MessageType.Confirm, result =>
-                                            {
-                                                if (result)
-                                                {
-                                                    _game.Planets[n].Mat -= improvement.MatCost;
-                                                    selectedUnit.Status = UnitStatus.Busy;
-                                                    _game.TurnActions.Add(new TurnAction { ActionTurn = _game.State.Turn, TurnFinal = _game.State.Turn + improvement.TurnsToBuild, PlanetCode = n, ID = selectedUnit.ID, ActionType = ActionType.Building, TargetReg = clickedReg, ImprovementIndex = improvementIdxSingle });
-                                                    _game._messageManager.Show($"Started building {improvement.Name} on {_game.HabitatTypes[_game.Planets[n].Habitat[clickedReg]].Name}\n it will available on turn {_game.State.Turn + improvement.TurnsToBuild}.", MessageType.Info, null, "INFO");
-                                                    SelectedUnitID = -1;
-                                                    PossibleDestinations.Clear();
-                                                }
-                                            });
-                                            _game.requireMouseRelease = true;
-                                        }
-                                        else
-                                        {
-                                            _game._messageManager.Show($"You don't have {improvement.MatCost} materials for building a {improvement.Name}", MessageType.Info, null, "INFO");
-                                            _game.requireMouseRelease = true;
-                                        }
-                                    }
-                                    else if (availableImprovementIndices.Count > 1)
-                                    {
-                                        habitatName = GameData.HabitatTypes[hab].Name;
-                                        List<string> optionStrings = availableImprovementIndices.Select(idx =>
-                                            $"{_game.PlanetImprovements[idx].Name} (Cost: {_game.PlanetImprovements[idx].MatCost} mat, Turns: {_game.PlanetImprovements[idx].TurnsToBuild})"
-                                        ).ToList();
-
-                                        _game._messageManager.ShowSelection($"Choose improvement to build on {habitatName}:", optionStrings, selectedIndex =>
-                                        {
-                                            if (selectedIndex >= 0) // Valid selection (not cancel)
-                                            {
-                                                int improvementIdx = availableImprovementIndices[selectedIndex];
-                                                PlanetImprovement improvement = _game.PlanetImprovements[improvementIdx];
-                                                if (_game.Planets[n].Mat >= improvement.MatCost)
-                                                {
-                                                    _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete.", MessageType.Confirm, confirmResult =>
-                                                    {
-                                                        if (confirmResult)
-                                                        {
-                                                            _game.Planets[n].Mat -= improvement.MatCost;
-                                                            selectedUnit.Status = UnitStatus.Busy;
-                                                            _game.TurnActions.Add(new TurnAction
-                                                            {
-                                                                ActionTurn = _game.State.Turn,
-                                                                TurnFinal = _game.State.Turn + improvement.TurnsToBuild,
-                                                                PlanetCode = n,
-                                                                ID = selectedUnit.ID,
-                                                                ActionType = ActionType.Building,
-                                                                TargetReg = clickedReg,
-                                                                ImprovementIndex = improvementIdx
-                                                            });
-                                                            _game._messageManager.Show($"Started building {improvement.Name} on {_game.HabitatTypes[_game.Planets[n].Habitat[clickedReg]].Name},\nit will cost {improvement.MatCost} materials and take {improvement.TurnsToBuild} turns.\nUpon completion, it will yield {improvement.FoodProd} food, {improvement.MatProd} materials,\nand {improvement.SciProd} science", MessageType.Info, null, "INFO");
-                                                            SelectedUnitID = -1;
-                                                            PossibleDestinations.Clear();
-                                                        }
-                                                    }, "CONFIRMATION");
-                                                    _game.requireMouseRelease = true;
-                                                }
-                                                else
-                                                {
-                                                    _game._messageManager.Show($"You don't have {improvement.MatCost} materials for building a {improvement.Name}", MessageType.Info, null, "INFO");
-                                                    _game.requireMouseRelease = true;
-                                                }
-                                            }
-                                            else
-                                            {
-                                                // Optional: Cancel does nothing, or show "Selection cancelled"
-                                            }
-                                        });
-                                        _game.requireMouseRelease = true;
-                                    }
-                                }
-                                else if (clickedReg == currentReg && imp >= 0 && _game.Planets[n].OccupiedByUnit[clickedReg] == -1 && unitCode == _game.PlanetImprovements[imp].AllowedUnit)
-                                {
-                                    PlanetImprovement improvement = _game.PlanetImprovements[imp];
-                                    UnitType unitType = GameData.UnitTypesByType[unitCode];
-                                    _game._messageManager.Show($"Occupy {improvement.Name}?\nIt will provide extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science.\nThe unit will remain here without consuming resources.", MessageType.Confirm, result =>
-                                    {
-                                        if (result)
-                                        {
-                                            _game.Planets[n].OccupiedByUnit[clickedReg] = selectedUnit.ID;
-                                            selectedUnit.Status = UnitStatus.InImprovement;
-                                            for (int j = _game.TurnActions.Count - 1; j >= 0; j--)
-                                            {
-                                                if (_game.TurnActions[j].PlanetCode == n && _game.TurnActions[j].ID == selectedUnit.ID)
-                                                {
-                                                    _game.TurnActions.RemoveAt(j);
-                                                }
-                                            }
-                                            PossibleDestinations.Clear();
-                                            _game._messageManager.Show($"Occupied {improvement.Name} with {unitType.Name},\ngaining extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science.\nThe unit will remain here without consuming resources.", MessageType.Info, null, "INFO");
-                                        }
-                                    }, "CONFIRMATION");
-                                    PossibleDestinations.Clear();
-                                    _game.requireMouseRelease = true;
-                                }
-                                else if (unitCode == UnitTypeEnum.Explorers && hab < 0) // Explorer moving to unexplored region
-                                {
-                                    _game._messageManager.Show($"Do you want to explore region {clickedReg}? It will take {Functions.GetTurnsToExplore(clickedReg)} turns.", MessageType.Confirm, result =>
-                                    {
-                                        if (result)
-                                        {
-                                            _game._unitManager.ReleaseOccupiedRegion(selectedUnit);
-                                            selectedUnit.Region = clickedReg;
-                                            selectedUnit.Status = UnitStatus.Busy;
-                                            _game.TurnActions.Add(new TurnAction { ActionTurn = _game.State.Turn, TurnFinal = _game.State.Turn + Functions.GetTurnsToExplore(clickedReg), PlanetCode = n, ID = selectedUnit.ID, ActionType = ActionType.MovingOrExploring, TargetReg = clickedReg });
-                                            _game._messageManager.Show($"Exploring a new region, it will be available on turn {Functions.GetTurnsToExplore(clickedReg) + _game.State.Turn}", MessageType.Info, null, "INFO");
-                                            SelectedUnitID = -1;
-                                            PossibleDestinations.Clear();
-                                        }
-                                    }, "CONFIRMATION");
-                                    _game.requireMouseRelease = true;
-                                }
-                                else // Regular movement to a explored region
-                                {
-                                    _game._messageManager.Show($"Move to region {clickedReg}?", MessageType.Confirm, result =>
-                                    {
-                                        if (result)
-                                        {
-                                            _game._unitManager.ReleaseOccupiedRegion(selectedUnit);
-                                            selectedUnit.Region = clickedReg;
-                                            selectedUnit.Status = UnitStatus.Busy;
-                                            _game.TurnActions.Add(new TurnAction { ActionTurn = _game.State.Turn, TurnFinal = _game.State.Turn + 1, PlanetCode = n, ID = selectedUnit.ID, ActionType = ActionType.MovingOrExploring, TargetReg = clickedReg });
-                                            //messageManager.Show($"Moving to habitat {clickedReg}", MessageType.Info);
-                                            SelectedUnitID = -1;
-                                            PossibleDestinations.Clear();
-                                        }
-                                    }, "CONFIRMATION");
-                                    _game.requireMouseRelease = true;
-                                }
-                            }
-                            else
-                            {
-                                SelectedUnitID = -1;
-                                PossibleDestinations.Clear();
-                            }
-                        }
-                        else // Allow to populate or unpopulate regions
-                        {
-                            int regionToToggle = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
-                            if (regionToToggle != -1 && _game.Planets[_game.CurrentPlanet].Habitat[regionToToggle] >= 0)
-                            {
-                                _game.tooltipText = "";
-                                if (_game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle])
-                                {
-                                    _game._messageManager.Show($"Do you want to stop production in region {regionToToggle}?\nThis will free up {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists.", MessageType.Confirm, result =>
-                                    {
-                                        if (result)
-                                        {
-                                            _game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle] = false;
-                                            //_game.messageManager.Show($"Region {regionToToggle} has stopped production,\n{GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists are now available for other regions.", MessageType.Info);
-                                        }
-                                        SelectedRegion = -1;
-                                    }, "CONFIRMATION");
-                                    _game.requireMouseRelease = true;
-                                }
-                                else
-                                {
-                                    if (Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], PopulationAllocationType.Unassigned) >= GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded)
-                                    {
-                                        _game._messageManager.Show($"Do you want to start production in region {regionToToggle}?\nThis will assign {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists to this region.", MessageType.Confirm, result =>
-                                        {
-                                            if (result)
-                                            {
-                                                _game.Planets[_game.CurrentPlanet].HabitatPopulated[regionToToggle] = true;
-                                                //_game.messageManager.Show($"Region {regionToToggle} has started production with {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists.", MessageType.Info);
-                                            }
-                                            SelectedRegion = -1;
-                                        }, "CONFIRMATION");
-                                        _game.requireMouseRelease = true;
-                                    }
-                                    else
-                                    {
-                                        _game._messageManager.Show($"Not enough free colonists to populate this region,\nit requires {GameData.HabitatTypes[_game.Planets[_game.CurrentPlanet].Habitat[regionToToggle]].PopNeeded} colonists but only {Functions.GetPlanetPopulation(_game.Planets[_game.CurrentPlanet], PopulationAllocationType.Unassigned)} are available.", MessageType.Info, null, "WARNING");
-                                        _game.requireMouseRelease = true;
-                                    }
-                                }
-                            }
-                        }
+                        _interaction.OnUnitMenuRowClicked(i);
+                        break;
                     }
                 }
+            }
+            // Right menu (recruitable units and ships), only on your own planets
+            else if (mouse.X >= Constants.RECRUIT_MENU_X && mouse.X <= Constants.RECRUIT_MENU_X + 200 && _game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
+            {
+                if (mouse.Y < Constants.UNIT_MENU_START_Y) return;
+                int index = (int)((mouse.Y - Constants.UNIT_MENU_START_Y + _recruitMenuScroll) / Constants.UNIT_MENU_ROW_HEIGHT);
+                _interaction.OnRecruitMenuRowClicked(index);
+            }
+            // The planet surface
+            else
+            {
+                _interaction.OnRegionAreaClicked();
             }
         }
 
@@ -551,12 +222,12 @@ namespace BroadenHorizons.Screens
 
                     Color lineColor = Color.White;
 
-                    if (i == SelectedRegion)
+                    if (i == _interaction.SelectedRegion)
                     {
                         lineColor = new Color(255, 215, 0); // bright gold
                         UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, center, Constants.HEX_SIZE / 2f + 4f, new Color(255, 215, 0, 220));
                     }
-                    else if (PossibleDestinations.Contains(i))
+                    else if (_interaction.PossibleDestinations.Contains(i))
                     {
                         lineColor = Color.Red;
                     }
@@ -593,7 +264,7 @@ namespace BroadenHorizons.Screens
                     if (showRegionNumber)
                     {
                         Color txtRegColor;
-                        if (i == SelectedRegion)
+                        if (i == _interaction.SelectedRegion)
                         {
                             txtRegColor = Color.Gold;
                         }
@@ -626,7 +297,7 @@ namespace BroadenHorizons.Screens
                 int region = unit.Region;
                 if (region >= _game.RegionDatas.Length) continue;
 
-                Vector2 regCenter = new(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
+                Vector2 regCenter = new Vector2(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
                 UnitType unitType = GameData.UnitTypesByType[unit.Type];
                 Texture2D unitTexture = _game.Textures[unitType.TextureId];
                 // Same size as before: independent of the (now more compact) menu row height
