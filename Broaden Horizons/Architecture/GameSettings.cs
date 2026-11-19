@@ -1,11 +1,19 @@
 namespace BroadenHorizons
 {
-    public enum StartingPreset
+    public enum Difficulty
     {
-        Scarce,
-        Standard,
-        Abundant
+        Easy,
+        Normal,
+        Hard
     }
+
+    public readonly record struct DifficultyProfile(
+        int InitialFood,
+        int InitialMaterials,
+        int InitialScience,
+        int InitialEnergy,
+        int InitialPopulation,
+        int InitialProbes);
 
     /// <summary>
     /// Options chosen before a game starts. Replaces the mutable statics that used to live in Constants
@@ -17,12 +25,16 @@ namespace BroadenHorizons
 
         public int NumberOfPlanets { get; set; } = DefaultNumberOfPlanets;
         public bool EventsEnabled { get; set; } = true;
-        public StartingPreset Preset { get; set; } = StartingPreset.Standard;
+        public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
-        public int StartingFood => Constants.StartingResources[Preset][0];
-        public int StartingMaterials => Constants.StartingResources[Preset][1];
-        public int StartingScience => Constants.StartingResources[Preset][2];
-        public int StartingEnergy => Constants.StartingResources[Preset][3];
+        private DifficultyProfile StartingProfile => Constants.DifficultyProfiles[Difficulty];
+
+        public int StartingFood => StartingProfile.InitialFood;
+        public int StartingMaterials => StartingProfile.InitialMaterials;
+        public int StartingScience => StartingProfile.InitialScience;
+        public int StartingEnergy => StartingProfile.InitialEnergy;
+        public int StartingPopulation => StartingProfile.InitialPopulation;
+        public int StartingProbes => StartingProfile.InitialProbes;
 
         public GameSettings Clone() => (GameSettings)MemberwiseClone();
     }

@@ -77,15 +77,13 @@ namespace BroadenHorizons
         public const float LIST_HEADER_HEIGHT = 48f;
 
         // Defaults for planet production
-        // Starting resources per preset: food, materials, science, energy
-        public static readonly IReadOnlyDictionary<StartingPreset, int[]> StartingResources = new Dictionary<StartingPreset, int[]>
+        // Starting values per difficulty: food, materials, science, energy, population, probes
+        public static readonly IReadOnlyDictionary<Difficulty, DifficultyProfile> DifficultyProfiles = new Dictionary<Difficulty, DifficultyProfile>
         {
-            { StartingPreset.Scarce, new int[] {6, 2, 0, 4} },
-            { StartingPreset.Standard, new int[] {8, 4, 2, 6} },
-            { StartingPreset.Abundant, new int[] {12, 10, 6, 15} }
+            { Difficulty.Easy, new DifficultyProfile(12, 10, 6, 15, 90, 2) },
+            { Difficulty.Normal, new DifficultyProfile(8, 4, 2, 6, 75, 1) },
+            { Difficulty.Hard, new DifficultyProfile(6, 2, 0, 4, 65, 0) }
         };
-        public const int STARTING_POPULATION = 70;
-        public const int STARTING_PROBES = 1;   // probes are single use, so the game starts with a couple
         public const TextureId DEFAULT_PLANET_TEXTURE = TextureId.Planet;
 
         // Colony ship constants

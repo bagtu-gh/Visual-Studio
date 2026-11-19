@@ -21,9 +21,9 @@ namespace BroadenHorizons
             if (ships != null) _ships.AddRange(ships);
         }
 
-        public void StartingShips(int planetId)
+        public void StartingShips(int planetId, int numberOfProbes)
         {
-            for (int i = 1; i <= Constants.STARTING_PROBES; i++)
+            for (int i = 1; i <= numberOfProbes; i++)
             {
                 _ships.Add(new Ship
                 {

@@ -413,7 +413,7 @@ namespace BroadenHorizons
                     Planets[i].Food = Settings.StartingFood;
                     Planets[i].Mat = Settings.StartingMaterials;
                     Planets[i].Energy = Settings.StartingEnergy;
-                    Planets[i].Population = Constants.STARTING_POPULATION;
+                    Planets[i].Population = Settings.StartingPopulation;
                     Planets[i].HabitatPopulated[0] = true;
                 }*/
             }
@@ -453,7 +453,7 @@ namespace BroadenHorizons
 
             // Starting units/ships on home planet
             _unitManager.StartingUnits(0);
-            _shipManager.StartingShips(0);
+            _shipManager.StartingShips(0, Settings.StartingProbes);
 
             // Camera center & clamp
             ScrollOffset = new Vector2(

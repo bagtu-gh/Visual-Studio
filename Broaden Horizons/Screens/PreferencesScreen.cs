@@ -11,17 +11,22 @@ namespace BroadenHorizons.Screens
         private readonly BH _game;
         private readonly int[] _planetOptions = [15, 20, 25, 30];
         private readonly bool[] _eventOptions = [true, false];
-        private readonly StartingPreset[] _presetOptions = [StartingPreset.Scarce, StartingPreset.Standard, StartingPreset.Abundant];
-        private const int TOP_MARGIN = 180;
+        private readonly Difficulty[] _difficultyOptions = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
         private const int LEFT_MARGIN = 120;
         private const int BUTTON_WIDTH = 150;
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
-        private const int BUTTON_VERT_DIST = 150;
+        private const int PLANET_BUTTONS_Y = 180;
+        private const int DIFFICULTY_CARDS_Y = 320;
+        private const int DIFFICULTY_CARD_HEIGHT = 220;
+        private const int DIFFICULTY_CARD_SPACING = 20;
+        private const int EVENT_LABEL_Y = 580;
+        private const int EVENT_BUTTONS_Y = 620;
+        private const int START_BUTTON_Y = 760;
 
         // Choices are edited on a copy of the settings and only applied when "Start Game" is pressed, so leaving
         // this screen with Esc never changes the rules of the game that is running.
-        private GameSettings _pending = new GameSettings();
+        private GameSettings _pending = new();
 
         public PreferencesScreen(BH game)
         {
@@ -42,7 +47,7 @@ namespace BroadenHorizons.Screens
             {
                 for (int i = 0; i < _planetOptions.Length; i++)
                 {
-                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT);
+                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                     if (rect.Contains(mouse.Position))
                     {
                         _pending.NumberOfPlanets = _planetOptions[i];
@@ -50,19 +55,19 @@ namespace BroadenHorizons.Screens
                     }
                 }
 
-                for (int i = 0; i < _presetOptions.Length; i++)
+                for (int i = 0; i < _difficultyOptions.Length; i++)
                 {
-                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN + BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
+                    var rect = GetDifficultyCardBounds(i);
                     if (rect.Contains(mouse.Position))
                     {
-                        _pending.Preset = _presetOptions[i];
+                        _pending.Difficulty = _difficultyOptions[i];
                         return;
                     }
                 }
 
                 for (int i = 0; i < _eventOptions.Length; i++)
                 {
-                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN + 2 * BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
+                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                     if (rect.Contains(mouse.Position))
                     {
                         _pending.EventsEnabled = _eventOptions[i];
@@ -70,7 +75,7 @@ namespace BroadenHorizons.Screens
                     }
                 }
 
-                var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, TOP_MARGIN + 3 * BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                 if (startGameButton.Contains(mouse.Position))
                 {
                     StartGame();
@@ -81,6 +86,16 @@ namespace BroadenHorizons.Screens
             {
                 _game.CurrentState = BH.GameState.MainMenu;
             }
+        }
+
+        private Rectangle GetDifficultyCardBounds(int index)
+        {
+            int cardWidth = (Constants.SCREEN_WIDTH - LEFT_MARGIN * 2 - DIFFICULTY_CARD_SPACING * 2) / 3;
+            return new Rectangle(
+                LEFT_MARGIN + index * (cardWidth + DIFFICULTY_CARD_SPACING),
+                DIFFICULTY_CARDS_Y,
+                cardWidth,
+                DIFFICULTY_CARD_HEIGHT);
         }
 
         private void StartGame()
@@ -107,7 +122,7 @@ namespace BroadenHorizons.Screens
             for (int i = 0; i < _planetOptions.Length; i++)
             {
                 string label = _planetOptions[i].ToString();
-                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                 bool selected = _pending.NumberOfPlanets == _planetOptions[i];
                 UIHelpers.DrawRoundedButton(
                     _game._spriteBatch,
@@ -120,30 +135,56 @@ namespace BroadenHorizons.Screens
                 );
             }
 
-            string resourceLabel = "Initial Resources";
-            _game._spriteBatch.DrawString(_game._bitmapFont, resourceLabel, new Vector2(LEFT_MARGIN, 280), Color.Black);
-            for (int i = 0; i < _presetOptions.Length; i++)
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Difficulty", new Vector2(LEFT_MARGIN, 280), Color.Black);
+            for (int i = 0; i < _difficultyOptions.Length; i++)
             {
-                string label = _presetOptions[i].ToString();
-                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN + BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
-                bool selected = _pending.Preset == _presetOptions[i];
+                Difficulty difficulty = _difficultyOptions[i];
+                DifficultyProfile profile = Constants.DifficultyProfiles[difficulty];
+                Rectangle rect = GetDifficultyCardBounds(i);
+                bool selected = _pending.Difficulty == difficulty;
+                Color cardTextColor = selected ? Color.White : Color.DarkSlateGray;
                 UIHelpers.DrawRoundedButton(
                     _game._spriteBatch,
                     _game._pixel,
                     rect,
-                    label,
+                    string.Empty,
                     selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
                     _game._bitmapFont,
                     selected
                 );
+
+                string difficultyTitle = difficulty.ToString().ToUpperInvariant();
+                Vector2 difficultyTitleSize = _game._bitmapFontBig.MeasureString(difficultyTitle);
+                _game._spriteBatch.DrawString(
+                    _game._bitmapFontBig,
+                    difficultyTitle,
+                    new Vector2(rect.X + (rect.Width - difficultyTitleSize.X) / 2, rect.Y),
+                    cardTextColor);
+
+                int leftColumnX = rect.X + 22;
+                int rightColumnX = rect.X + rect.Width / 2;
+                int resourcesY = rect.Y + 82;
+                string resourcesTitle = "Starting resources";
+                Vector2 resourcesTitleSize = _game._bitmapFont.MeasureString(resourcesTitle);
+                _game._spriteBatch.DrawString(
+                    _game._bitmapFont,
+                    resourcesTitle,
+                    new Vector2(rect.X + (rect.Width - resourcesTitleSize.X) / 2, rect.Y + 48),
+                    cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Food: {profile.InitialFood}", new Vector2(leftColumnX, resourcesY), cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Materials: {profile.InitialMaterials}", new Vector2(rightColumnX, resourcesY), cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Science: {profile.InitialScience}", new Vector2(leftColumnX, resourcesY + 30), cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Energy: {profile.InitialEnergy}", new Vector2(rightColumnX, resourcesY + 30), cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Population: {profile.InitialPopulation}", new Vector2(leftColumnX, resourcesY + 60), cardTextColor);
+                _game._spriteBatch.DrawString(_game._bitmapFont, $"Probes: {profile.InitialProbes}", new Vector2(rightColumnX, resourcesY + 60), cardTextColor);
             }
 
             string eventLabel = "Event System";
-            _game._spriteBatch.DrawString(_game._bitmapFont, eventLabel, new Vector2(LEFT_MARGIN, 430), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFont, eventLabel, new Vector2(LEFT_MARGIN, EVENT_LABEL_Y), Color.Black);
             for (int i = 0; i < _eventOptions.Length; i++)
             {
                 string label = _eventOptions[i] ? "On" : "Off";
-                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), TOP_MARGIN + 2 * BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                 bool selected = _pending.EventsEnabled == _eventOptions[i];
                 UIHelpers.DrawRoundedButton(
                     _game._spriteBatch,
@@ -156,7 +197,7 @@ namespace BroadenHorizons.Screens
                 );
             }
 
-            var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, TOP_MARGIN + 3 * BUTTON_VERT_DIST, BUTTON_WIDTH, BUTTON_HEIGHT);
+            var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
             UIHelpers.DrawRoundedButton(
                 _game._spriteBatch,
                 _game._pixel,

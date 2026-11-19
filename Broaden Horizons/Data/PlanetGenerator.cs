@@ -215,7 +215,7 @@ namespace BroadenHorizons
                 planet.Mat = settings.StartingMaterials;
                 planet.Energy = settings.StartingEnergy;
                 planet.Status = PlanetStatus.Owned;
-                planet.Population = Constants.STARTING_POPULATION;
+                planet.Population = settings.StartingPopulation;
                 planet.HabitatPopulated[0] = true;
             }
 
