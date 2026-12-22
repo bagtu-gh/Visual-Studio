@@ -27,9 +27,6 @@ namespace BroadenHorizons.Screens
             float maxScrollY = Math.Max(0, _game.Textures[TextureId.Galaxy].Height - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
             _game.ScrollOffset.Y = MathHelper.Clamp(_game.ScrollOffset.Y, 0, maxScrollY);
 
-            if (_game.ScrollOffset.X >= (_game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Width : 0) || _game.ScrollOffset.X <= -1) _game.ScrollOffset.X = _game.PosX;
-            if (_game.ScrollOffset.Y >= (_game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Height : 0) || _game.ScrollOffset.Y <= -1) _game.ScrollOffset.Y = _game.PosY;
-
             _game.PosX = (int)_game.ScrollOffset.X;
             _game.PosY = (int)_game.ScrollOffset.Y;
 
@@ -54,23 +51,7 @@ namespace BroadenHorizons.Screens
             }
 
             if (keyboard.IsKeyDown(Keys.E) && !_game.WasKeyDown(Keys.E))
-            {
-                bool hasTechTreeActions = Tech.HasTechTreeActions(_game.Techs, _game._techManager.GlobalScience);
-                if (hasTechTreeActions)
-                {
-                    _game._messageManager.Show("Research actions are available. End turn anyway?", MessageType.Confirm, result =>
-                    {
-                        if (result) _game._endTurnManager.EndTurn(gameTime);
-                    }, "END TURN CONFIRMATION", true);
-                }
-                else
-                {
-                    _game._messageManager.Show("End turn?", MessageType.Confirm, result =>
-                    {
-                        if (result) _game._endTurnManager.EndTurn(gameTime);
-                    }, "END TURN CONFIRMATION");
-                }
-            }
+                UIHelpers.RequestEndTurn(_game._messageManager, _game._endTurnManager.EndTurn, _game.Techs, _game._techManager.GlobalScience, gameTime);
 
             _game.mousePos = new Vector2(mouse.X, mouse.Y);
 
@@ -178,14 +159,16 @@ namespace BroadenHorizons.Screens
                     _game._planetNameSizeCache[i] = nameSize;
                 }
 
-                _game._spriteBatch.DrawRectangle(_game._pixel, new Rectangle((int)(pos.X + _game.Planets[i].Dimens + 5f), (int)(pos.Y + _game.Planets[i].Dimens / 4 - nameSize.Y / 2), (int)nameSize.X, (int)nameSize.Y), Color.Black * 0.8f);
-                _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(pos.X + _game.Planets[i].Dimens + 5f, pos.Y + _game.Planets[i].Dimens / 4 - nameSize.Y / 2), Color.White);
+                float labelX = pos.X + size / 2 + 5f;
+                float labelY = pos.Y + size / 8 - nameSize.Y / 2;
+                _game._spriteBatch.DrawRectangle(_game._pixel, new Rectangle((int)labelX, (int)labelY, (int)nameSize.X, (int)nameSize.Y), Color.Black * 0.8f);
+                _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(labelX, labelY), Color.White);
             }
 
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             bool hasTechTreeActions = Tech.HasTechTreeActions(_game.Techs, _game._techManager.GlobalScience);
-            UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions, _game.Techs, _game._techManager.GlobalScience, gameTime);
+            UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions);
 
             foreach (var ship in _game._shipManager.GetShipsInTransit())
             {

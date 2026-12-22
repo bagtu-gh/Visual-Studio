@@ -20,6 +20,8 @@ namespace BroadenHorizons
             public DateTime SavedAtUtc { get; set; } = DateTime.UtcNow;
             public int NumPlanets { get; set; }
 
+            public bool? EventsEnabled { get; set; }
+
             // Camera / selection / UI state
             public int Turn;
             public Vector2 ScrollOffset;
@@ -47,7 +49,6 @@ namespace BroadenHorizons
 
             // Ships
             public List<Ship> Ships { get; set; } = new List<Ship>();
-            public int NextShipId { get; set; } = 0;
         }
 
         internal const int CurrentSaveVersion = 4;
@@ -250,7 +251,7 @@ namespace BroadenHorizons
                 Techs = Techs,
                 GlobalScience = _techManager.GlobalScience,
                 CurrentResearch = _techManager.CurrentResearch,
-                GlobalHabitatBonuses = _techManager.GlobalHabitatBonuses ?? new List<HabitatBonus>(),
+                EventsEnabled = Settings.EventsEnabled,
 
                 // Visuals
                 StarPositions = new List<Vector2>(StarPositions),
@@ -289,6 +290,7 @@ namespace BroadenHorizons
                 throw new InvalidDataException("The save contains a ship that refers to a planet that does not exist.");
 
             Settings.NumberOfPlanets = savedPlanetCount;
+            if (state.EventsEnabled.HasValue) Settings.EventsEnabled = state.EventsEnabled.Value;
 
             // 1) Restore World Data (Planets, TurnActions, etc. — preserves Name/Dimens/Status)
             Planets = state.Planets;
@@ -341,7 +343,6 @@ namespace BroadenHorizons
             Techs.AddRange(restoredTechs);
             _techManager.GlobalScience = state.GlobalScience;
             _techManager.CurrentResearch = state.CurrentResearch;
-            _techManager.GlobalHabitatBonuses = state.GlobalHabitatBonuses ?? new List<HabitatBonus>();
 
             // Cached label sizes and UI selections belong to the previous game
             _planetNameSizeCache.Clear();

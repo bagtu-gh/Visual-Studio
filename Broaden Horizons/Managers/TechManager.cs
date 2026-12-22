@@ -9,27 +9,16 @@ namespace BroadenHorizons
         private List<Tech> _techs;
         private int _globalScience;
         private int _currentResearch = -1;
-        private List<HabitatBonus> _globalHabitatBonuses;
         private MessageManager _messageManager;
-        private List<HabitatType> _habitatTypes;
 
-        public TechManager(
-            List<Tech> techs,
-            int startingScience,
-            MessageManager messageManager,
-            List<HabitatType> habitatTypes)
+        public TechManager(List<Tech> techs, int startingScience, MessageManager messageManager)
         {
             _techs = techs;
             _globalScience = startingScience;
             _messageManager = messageManager;
-            _habitatTypes = habitatTypes;
-            _globalHabitatBonuses = new List<HabitatBonus>();
         }
 
-        /// <summary>
-        /// Handles a tech click from the tech tree screen.
-        /// Validates tech and shows confirmation message.
-        /// </summary>
+        /// <summary>Handles a tech click from the tech tree screen.</summary>
         public void HandleTechClick(int techId)
         {
             Tech t = _techs[techId];
@@ -43,7 +32,9 @@ namespace BroadenHorizons
                     {
                         t.IsInProgress = true;
                         _currentResearch = techId;
-                        _globalScience -= t.MinScience;
+                        // The initial cost is only paid once: resuming a started tech is free
+                        if (t.ResearchProgress == 0)
+                            _globalScience -= t.MinScience;
                     }
                 }, "CONFIRMATION");
             }
@@ -57,7 +48,6 @@ namespace BroadenHorizons
                         current.IsInProgress = false;
                         t.IsInProgress = true;
                         _currentResearch = techId;
-                        // Starting a tech always costs its initial science; switching used to bypass that.
                         if (t.ResearchProgress == 0)
                             _globalScience -= t.MinScience;
                     }
@@ -65,16 +55,12 @@ namespace BroadenHorizons
             }
         }
 
-        /// <summary>
-        /// Processes tech research during end turn.
-        /// Returns messages about tech completion and unlocks.
-        /// </summary>
+        /// <summary>Processes tech research during end turn.</summary>
         public void ProcessTurnResearch(int scienceProduced, List<string> summaryMessages, out bool techResearchedThisTurn)
         {
             techResearchedThisTurn = false;
             _globalScience += (_currentResearch != -1) ? (int)Math.Ceiling(scienceProduced / 2.0) : scienceProduced;
 
-            // Apply science to active research
             if (_currentResearch >= 0)
             {
                 Tech t = _techs[_currentResearch];
@@ -85,7 +71,6 @@ namespace BroadenHorizons
                     t.IsResearched = true;
                     t.IsInProgress = false;
                     techResearchedThisTurn = true;
-                    _globalHabitatBonuses.AddRange(t.BonusUnlocks);
 
                     string msg = $"Technology researched: {t.Name}\nYou have unlocked: {Tech.GetItemsUnlockedByTech(t.ID)}{Tech.GetBonusesUnlockedByTech(t.ID)}";
                     summaryMessages.Add(msg);
@@ -94,15 +79,8 @@ namespace BroadenHorizons
             }
         }
 
-        /// <summary>
-        /// Checks if there are available techs to research.
-        /// </summary>
-        public bool HasAvailableTechs()
-        {
-            return Tech.HasTechTreeActions(_techs, _globalScience);
-        }
+        public bool HasAvailableTechs() => Tech.HasTechTreeActions(_techs, _globalScience);
 
-        // Accessors and mutators
         public int GlobalScience
         {
             get => _globalScience;
@@ -115,15 +93,6 @@ namespace BroadenHorizons
             set => _currentResearch = value;
         }
 
-        public List<HabitatBonus> GlobalHabitatBonuses
-        {
-            get => _globalHabitatBonuses;
-            set => _globalHabitatBonuses = value ?? new List<HabitatBonus>();
-        }
-
-        public List<Tech> Techs
-        {
-            get => _techs;
-        }
+        public List<Tech> Techs => _techs;
     }
 }

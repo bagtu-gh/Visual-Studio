@@ -118,6 +118,11 @@ namespace BroadenHorizons
             _textureNeedsUpdate = true;
             dialogWidthPercent = type == MessageType.Help ? HelpDialogWidthPercent : DialogWidthPercent;
             dialogMaxHeightPercent = type == MessageType.Help ? HelpDialogMaxHeightPercent : DialogMaxHeightPercent;
+            KeyboardState kbNow = Keyboard.GetState();
+            MouseState msNow = Mouse.GetState();
+            _prevKeyboard = kbNow;
+            _prevMouseLeftButton = msNow.LeftButton;
+            prevScrollWheelValue = msNow.ScrollWheelValue;
             _requireMouseRelease = true;
         }
 
@@ -404,6 +409,15 @@ namespace BroadenHorizons
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse, BitmapFont font, Rectangle canvasRect)
         {
             if (!IsActive) return;
+            UpdateCore(gameTime, keyboard, mouse, font, canvasRect);
+            // Los return anticipados de UpdateCore ya no se saltan esta actualización
+            _prevKeyboard = keyboard;
+            _prevMouseLeftButton = mouse.LeftButton;
+        }
+
+        private void UpdateCore(GameTime gameTime, KeyboardState keyboard, MouseState mouse, BitmapFont font, Rectangle canvasRect)
+        {
+            if (!IsActive) return;
 
             if (needsRecalc)
             {
@@ -525,7 +539,8 @@ namespace BroadenHorizons
 
             if (Type == MessageType.Info)
             {
-                if (keyboard.IsKeyDown(Keys.Escape))
+                if ((keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
+                    (keyboard.IsKeyDown(Keys.Enter) && !_prevKeyboard.IsKeyDown(Keys.Enter)))
                     Dismiss();
                 if (mouseClicked && crossRect.Contains(mouse.Position))
                     Dismiss();
@@ -666,9 +681,6 @@ namespace BroadenHorizons
                     }
                 }
             }
-
-            _prevKeyboard = keyboard;
-            _prevMouseLeftButton = mouse.LeftButton;
         }
 
         public void Draw(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, int screenWidth, int screenHeight, GraphicsDevice graphicsDevice)
@@ -718,8 +730,8 @@ namespace BroadenHorizons
                         6,                                  // border thickness
                         Math.Min(8, titleBarHeight / 2),    // radius
                         1,                                  // shadow
-                        titleBackgroundColors,              
-                        titleBorderColors,                  
+                        titleBackgroundColors,
+                        titleBorderColors,
                         0.15f,
                         0.05f);
 

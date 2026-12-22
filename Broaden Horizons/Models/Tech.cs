@@ -21,7 +21,7 @@ namespace BroadenHorizons
         public bool CanResearchTech(List<Tech> allTechs, int currentScience)
         {
             if (IsResearched || IsInProgress) return false;
-            if (currentScience < MinScience) return false;
+            if (ResearchProgress == 0 && currentScience < MinScience) return false; // not enough science to start researching except for techs that are already in progress
             return Prerequisites.All(p => allTechs[p].IsResearched);
         }
 

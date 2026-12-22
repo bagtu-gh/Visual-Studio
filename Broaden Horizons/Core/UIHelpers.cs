@@ -9,159 +9,83 @@ namespace BroadenHorizons
 {
     public static class UIHelpers
     {
-        private struct Button
-        {
-            public Rectangle Rect { get; set; }
-            public string Label { get; set; }
-            public Action OnClick { get; set; }
-        }
-
         private static readonly Dictionary<(int width, int height), Texture2D> roundedButtonTextureCache = new();
 
         // Created once instead of once per frame wherever a clipped (scissor) batch is needed.
         public static readonly RasterizerState ScissorRasterizerState = new RasterizerState { ScissorTestEnable = true };
 
-        private static List<Button> InitializeGalaxyMapButtons(MessageManager messageManager, Action<GameTime> endTurnAction, Action switchToTechTree, Action switchToPlanetList, Action switchToShipsList, List<Tech> techs, int globalScience, GameTime gameTime)
+        private static readonly string[] GalaxyButtonLabels = ["(L)og", "Sh(i)ps", "(P)lanets", "(T)ech Tree", "(H)elp", "(E)nd Turn"];
+        private const int EndTurnButtonIndex = 5;
+        private static readonly Rectangle[] GalaxyButtonRects = BuildGalaxyButtonRects();
+
+        private static Rectangle[] BuildGalaxyButtonRects()
         {
-            var buttons = new List<Button>();
-            int buttonY = (Constants.TOP_BAR_HEIGHT - Constants.TOP_BAR_BUTTON_HEIGHT) / 2;
-
-            // Log Screen Button
-            buttons.Add(new Button
+            int y = (Constants.TOP_BAR_HEIGHT - Constants.TOP_BAR_BUTTON_HEIGHT) / 2;
+            var rects = new Rectangle[GalaxyButtonLabels.Length];
+            for (int i = 0; i < rects.Length; i++)
             {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH * 6 - Constants.TOP_BAR_BUTTON_SPACING * 5,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "(L)og",
-                OnClick = () => messageManager.ShowTurnLog()
-            });
-
-            // Ships Screen Button
-            buttons.Add(new Button
-            {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH * 5 - Constants.TOP_BAR_BUTTON_SPACING * 4,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "Sh(i)ps",
-                OnClick = switchToShipsList
-            });
-
-            // Planet Screen Button
-            buttons.Add(new Button
-            {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH * 4 - Constants.TOP_BAR_BUTTON_SPACING * 3,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "(P)lanets",
-                OnClick = switchToPlanetList
-            });
-
-            // Tech Tree Button
-            buttons.Add(new Button
-            {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH * 3 - Constants.TOP_BAR_BUTTON_SPACING * 2,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "(T)ech Tree",
-                OnClick = switchToTechTree
-            });
-
-            // Help Button
-            buttons.Add(new Button
-            {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH * 2 - Constants.TOP_BAR_BUTTON_SPACING,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "(H)elp",
-                OnClick = () => messageManager.Show(Constants.HELP_TEXT, MessageType.Help, null, "HELP")
-            });
-
-            // End Turn Button
-            buttons.Add(new Button
-            {
-                Rect = new Rectangle(
-                    Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING - Constants.TOP_BAR_BUTTON_WIDTH,
-                    buttonY,
-                    Constants.TOP_BAR_BUTTON_WIDTH,
-                    Constants.TOP_BAR_BUTTON_HEIGHT
-                ),
-                Label = "(E)nd Turn",
-                OnClick = () =>
-                {
-                    bool hasTechTreeActions = Tech.HasTechTreeActions(techs, globalScience);
-                    if (hasTechTreeActions)
-                    {
-                        messageManager.Show("Research actions are available. End turn anyway?", MessageType.Confirm, result =>
-                        {
-                            if (result) endTurnAction?.Invoke(gameTime);
-                        }, "END TURN CONFIRMATION", true);
-                    }
-                    else
-                    {
-                        messageManager.Show("End turn?", MessageType.Confirm, result =>
-                        {
-                            if (result) endTurnAction?.Invoke(gameTime);
-                        }, "END TURN CONFIRMATION");
-                    }
-                }
-            });
-
-            return buttons;
+                int fromRight = rects.Length - i;
+                int x = Constants.SCREEN_WIDTH - Constants.TOP_BAR_BUTTON_SPACING
+                      - Constants.TOP_BAR_BUTTON_WIDTH * fromRight
+                      - Constants.TOP_BAR_BUTTON_SPACING * (fromRight - 1);
+                rects[i] = new Rectangle(x, y, Constants.TOP_BAR_BUTTON_WIDTH, Constants.TOP_BAR_BUTTON_HEIGHT);
+            }
+            return rects;
         }
 
-        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos, bool highlightTechTreeButton, List<Tech> techs, int globalScience, GameTime gameTime)
+        public static void RequestEndTurn(MessageManager messageManager, Action<GameTime> endTurnAction, List<Tech> techs, int globalScience, GameTime gameTime)
         {
-            foreach (var button in InitializeGalaxyMapButtons(null, null, null, null, null, techs, globalScience, gameTime)) // Pass null for actions as they aren't needed for drawing
+            if (Tech.HasTechTreeActions(techs, globalScience))
             {
-                var Color = Constants.TOP_BAR_BUTTON_COLOR;
-                var ColorHighlight = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR;
-                if (button.Label == "(E)nd Turn" && highlightTechTreeButton)
+                messageManager.Show("Research actions are available. End turn anyway?", MessageType.Confirm, result =>
                 {
-                    Color = Constants.TOP_BAR_BUTTON_COLOR_MSG;
-                    ColorHighlight = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR_MSG;
-                }
-                Color buttonColor = button.Rect.Contains(mousePos) ? ColorHighlight : Color;
+                    if (result) endTurnAction?.Invoke(gameTime);
+                }, "END TURN CONFIRMATION", true);
+            }
+            else
+            {
+                messageManager.Show("End turn?", MessageType.Confirm, result =>
+                {
+                    if (result) endTurnAction?.Invoke(gameTime);
+                }, "END TURN CONFIRMATION");
+            }
+        }
 
-                // DrawRoundedButton already draws the centred label (drawing it again blurred/doubled the text).
-                DrawRoundedButton(
-                    spriteBatch,
-                    pixel,
-                    button.Rect,
-                    button.Label,
-                    buttonColor,
-                    font
-                );
+        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos, bool highlightEndTurn)
+        {
+            for (int i = 0; i < GalaxyButtonRects.Length; i++)
+            {
+                Color normal = Constants.TOP_BAR_BUTTON_COLOR;
+                Color hover = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR;
+                if (i == EndTurnButtonIndex && highlightEndTurn)
+                {
+                    normal = Constants.TOP_BAR_BUTTON_COLOR_MSG;
+                    hover = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR_MSG;
+                }
+                Color buttonColor = GalaxyButtonRects[i].Contains(mousePos) ? hover : normal;
+                DrawRoundedButton(spriteBatch, pixel, GalaxyButtonRects[i], GalaxyButtonLabels[i], buttonColor, font);
             }
         }
 
         public static void UpdateGalaxyMapButtons(GameTime gameTime, MouseState mouse, MouseState prevMouse, MessageManager messageManager, Action<GameTime> endTurnAction, Action switchToTechTree, Action switchToPlanetList, Action switchToShipsList, List<Tech> techs, int globalScience)
         {
-            if (mouse.LeftButton == ButtonState.Pressed && prevMouse.LeftButton == ButtonState.Released)
+            if (mouse.LeftButton != ButtonState.Pressed || prevMouse.LeftButton != ButtonState.Released) return;
+
+            Point click = mouse.Position;
+            for (int i = 0; i < GalaxyButtonRects.Length; i++)
             {
-                Vector2 mousePos = mouse.Position.ToVector2();
-                foreach (var button in InitializeGalaxyMapButtons(messageManager, endTurnAction, switchToTechTree, switchToPlanetList, switchToShipsList, techs, globalScience, gameTime))
+                if (!GalaxyButtonRects[i].Contains(click)) continue;
+
+                switch (i)
                 {
-                    if (button.Rect.Contains(mousePos))
-                    {
-                        button.OnClick?.Invoke();
-                        break;
-                    }
+                    case 0: messageManager.ShowTurnLog(); break;
+                    case 1: switchToShipsList?.Invoke(); break;
+                    case 2: switchToPlanetList?.Invoke(); break;
+                    case 3: switchToTechTree?.Invoke(); break;
+                    case 4: messageManager.Show(Constants.HELP_TEXT, MessageType.Help, null, "HELP"); break;
+                    case EndTurnButtonIndex: RequestEndTurn(messageManager, endTurnAction, techs, globalScience, gameTime); break;
                 }
+                break;
             }
         }
 
@@ -262,6 +186,7 @@ namespace BroadenHorizons
         }
 
         private static readonly Dictionary<float, Vector2[]> hexPointCache = new Dictionary<float, Vector2[]>();
+        private static readonly Vector2[] hexScratch = new Vector2[6];
 
         public static void DrawHex(SpriteBatch spriteBatch, Texture2D pixel, Vector2 center, float size, Color lineColor)
         {
@@ -277,7 +202,7 @@ namespace BroadenHorizons
                 hexPointCache[size] = points;
             }
 
-            Vector2[] absPoints = new Vector2[6];
+            Vector2[] absPoints = hexScratch;
             for (int i = 0; i < 6; i++)
             {
                 absPoints[i] = center + points[i];

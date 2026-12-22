@@ -261,20 +261,10 @@ namespace BroadenHorizons
 
             for (int i = 0; i < Settings.NumberOfPlanets; i++)
             {
-                // On a reset, always start from a brand-new planet so no data from a previous game survives.
                 if (Planets[i] == null || resetPlanetData)
                     Planets[i] = new Planet();
 
-                if (resetPlanetData)
-                {
-                    Planets[i].Habitat = [.. Enumerable.Repeat(Constants.NON_EXISTING_HABTITAT, 37)];
-                    Planets[i].HabitatPopulated = [.. Enumerable.Repeat(false, 37)];
-                    Planets[i].Improvements = [.. Enumerable.Repeat(-1, 37)];
-                    Planets[i].OccupiedByUnit = [.. Enumerable.Repeat(-1, 37)];
-                    Planets[i].RegionBonusRegions = [.. Enumerable.Repeat(-1, 37)];
-                    Planets[i].RegionBonuses = [];
-                }
-                else
+                if (!resetPlanetData)
                 {
                     if (Planets[i].Habitat == null || Planets[i].Habitat.Count != 37)
                         Planets[i].Habitat = [.. Enumerable.Repeat(Constants.NON_EXISTING_HABTITAT, 37)];
@@ -307,7 +297,7 @@ namespace BroadenHorizons
             _unitManager = new UnitManager(Planets, TurnActions, State, UnitTypes);
             _shipManager = new ShipManager(TurnActions, Planets, Techs, _messageManager, State);
             _productionManager = new ProductionManager(Planets, HabitatTypes, UnitTypes, PlanetImprovements, _regionBonusManager, _unitManager, _shipManager, Techs);
-            _techManager = new TechManager(Techs, Settings.StartingScience, _messageManager, HabitatTypes);
+            _techManager = new TechManager(Techs, Settings.StartingScience, _messageManager);
         }
 
         internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)

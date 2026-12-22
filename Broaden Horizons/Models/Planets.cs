@@ -11,12 +11,12 @@ namespace BroadenHorizons
         public int Dimens { get; set; }
         public int Population { get; set; } = 0;
         public int Temperature { get; set; }
-        public List<int> Habitat { get; set; } = [.. new int[37]];
-        public List<bool> HabitatPopulated { get; set; } = [.. new bool[37]];
-        public List<int> Improvements { get; set; } = [.. new int[37]];
-        public List<int> OccupiedByUnit { get; set; } = [.. new int[37]];
+        public List<int> Habitat { get; set; } = [.. Enumerable.Repeat(Constants.NON_EXISTING_HABTITAT, 37)];
+        public List<bool> HabitatPopulated { get; set; } = [.. Enumerable.Repeat(false, 37)];
+        public List<int> Improvements { get; set; } = [.. Enumerable.Repeat(-1, 37)];
+        public List<int> OccupiedByUnit { get; set; } = [.. Enumerable.Repeat(-1, 37)];
         public List<string> RegionBonuses { get; set; } = [];
-        public List<int> RegionBonusRegions { get; set; } = [.. new int[37]];
+        public List<int> RegionBonusRegions { get; set; } = [.. Enumerable.Repeat(-1, 37)];
         public PlanetStatus Status { get; set; } = PlanetStatus.Unexplored;
         public int Food { get; set; } = 0;
         public int Mat { get; set; } = 0;

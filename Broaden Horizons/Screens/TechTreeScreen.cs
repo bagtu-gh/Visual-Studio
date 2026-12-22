@@ -133,7 +133,9 @@ namespace BroadenHorizons.Screens
             {
                 Tech t = _game.Techs[hoveredTech];
                 string tt = $"{t.Name}\n{t.Description}";
-                tt += !t.IsResearched ? $"\nCost: {t.Cost}\nInitial Science Cost: {t.MinScience}" : "\nResearched";
+                tt += !t.IsResearched
+                ? $"\nCost: {t.Cost}" + (t.ResearchProgress == 0 ? $"\nInitial Science Cost: {t.MinScience}" : "")
+                : "\nResearched";
                 if ((t.ResearchProgress > 0 || t.IsInProgress) && !t.IsResearched)
                     tt += $"\nProgress: {t.ResearchProgress}/{t.Cost} ({(int)(MathHelper.Clamp((float)t.ResearchProgress / Math.Max(t.Cost, 1), 0f, 1f) * 100)}%)";
                 tt += t.Prerequisites.Count != 0 ? "\nPrerequisites: " + string.Join(", ", t.Prerequisites.Select(p => _game.Techs[p].Name)) : "";
