@@ -138,12 +138,19 @@ namespace BroadenHorizons.Screens
         {
             int clickedReg = Functions.GetClickedReg(_game.RegionDatas, (int)_game.mousePos.X, (int)_game.mousePos.Y);
             Planet planet = _game.Planets[_game.CurrentPlanet];
-            _selectedRegion = (clickedReg != -1 && planet.Habitat[clickedReg] >= 0) ? clickedReg : -1;
-
             if (_selectedUnitId != -1)
+            {
+                // The gold region outline marks a region selected for population
+                // management. Once a unit is selected, region clicks are order
+                // targets, so let the destination highlighting show the order state.
+                _selectedRegion = -1;
                 OrderSelectedUnit(clickedReg);
+            }
             else
+            {
+                _selectedRegion = (clickedReg != -1 && planet.Habitat[clickedReg] >= 0) ? clickedReg : -1;
                 TogglePopulation(clickedReg);
+            }
         }
 
         // ---------------------------------------------------------------- Orders for the selected unit
