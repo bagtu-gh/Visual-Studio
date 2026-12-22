@@ -41,7 +41,7 @@ namespace BroadenHorizons
             else
             {
                 Tech current = _techs[_currentResearch];
-                _messageManager.Show($"Switch research from {current.Name} to {t.Name}? Progress on {current.Name} will be kept.", MessageType.Confirm, yes =>
+                _messageManager.Show($"Switch research from {current.Name} to {t.Name}?\nProgress on {current.Name} will be kept.", MessageType.Confirm, yes =>
                 {
                     if (yes)
                     {
