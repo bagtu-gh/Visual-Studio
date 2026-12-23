@@ -51,7 +51,7 @@ namespace BroadenHorizons
             public List<Ship> Ships { get; set; } = new List<Ship>();
         }
 
-        internal const int CurrentSaveVersion = 4;
+        internal const int CurrentSaveVersion = 5;
 
         // -----------------------------
         // JSON Options
@@ -268,10 +268,11 @@ namespace BroadenHorizons
         {
             if (state.SaveVersion > CurrentSaveVersion)
                 throw new InvalidDataException($"Save version {state.SaveVersion} was created by a newer version of the game.");
+            // Version 5 changed the unit types: older saves cannot be converted
+            if (state.SaveVersion < CurrentSaveVersion)
+                throw new InvalidDataException($"Save version {state.SaveVersion} is from an older version of the game and cannot be loaded.");
 
             int savedPlanetCount = state.NumPlanets;
-            if (state.SaveVersion < 4 && savedPlanetCount == 0)
-                savedPlanetCount = state.Planets?.Length ?? 0;
 
             if (state.Planets == null || savedPlanetCount <= 0 || state.Planets.Length != savedPlanetCount)
                 throw new InvalidDataException("The save contains an invalid or inconsistent planet count.");

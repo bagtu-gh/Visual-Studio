@@ -215,12 +215,11 @@ namespace BroadenHorizons
             Textures[TextureId.Arctic] = Content.Load<Texture2D>("images/Arctic");
 
             Textures[TextureId.Explorer] = Content.Load<Texture2D>("images/Explorer");
-            Textures[TextureId.Farmer] = Content.Load<Texture2D>("images/Farmer");
-            Textures[TextureId.Miner] = Content.Load<Texture2D>("images/Miner");
+            Textures[TextureId.Provider] = Content.Load<Texture2D>("images/Farmer");
+            Textures[TextureId.Prospector] = Content.Load<Texture2D>("images/Miner");
             Textures[TextureId.Scientist] = Content.Load<Texture2D>("images/Scientist");
             Textures[TextureId.Builder] = Content.Load<Texture2D>("images/Builder");
-            Textures[TextureId.Harvester] = Content.Load<Texture2D>("images/Harvester");
-            Textures[TextureId.Fisher] = Content.Load<Texture2D>("images/Fisher");
+            Textures[TextureId.Engineer] = Content.Load<Texture2D>("images/Engineer");
 
             for (int i = (int)TextureId.Resource1; i <= (int)TextureId.Resource11; i++)
             {
