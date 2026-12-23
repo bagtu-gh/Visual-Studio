@@ -19,6 +19,8 @@ namespace BroadenHorizons.Screens
         private float _recruitMenuScroll;
         private int _menuPlanet = -1;
 
+        private static readonly Rectangle SpecialistsButton = new Rectangle(320, Constants.TOP_BAR_HEIGHT + 10, 200, 40);
+
         public PlanetScreen(BH game)
         {
             _game = game;
@@ -131,8 +133,12 @@ namespace BroadenHorizons.Screens
         // What the click means, and the rules behind it, are in PlanetInteraction and PlanetActions.
         private void HandleClick(MouseState mouse)
         {
+            if (SpecialistsButton.Contains(mouse.Position) && _game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
+            {
+                _interaction.OnSpecialistsClicked();
+            }
             // Left menu (units and ships on the planet): only the icon column reacts
-            if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_ROW_HEIGHT + Constants.UNIT_MENU_X - Constants.UNIT_MENU_PADDING)
+            else if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_ROW_HEIGHT + Constants.UNIT_MENU_X - Constants.UNIT_MENU_PADDING)
             {
                 int rows = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet).Count +
                            _game._shipManager.GetShipsOnPlanet(_game.CurrentPlanet).Count;
@@ -191,11 +197,14 @@ namespace BroadenHorizons.Screens
                 tooltipLines.Add("No explored regions yet.");
             }
             TemperatureRange dataList = Functions.GetTemperatureRangeData(planet.Temperature);
-            int DeltaFood = _game._productionManager.CalculateProduction(planetIndex, ResourceType.Food);
-            double result = (DeltaFood >= 0) ? (1 + DeltaFood * Constants.POPULATION_FOOD_GROWTH) : (0.5 + DeltaFood * Constants.POPULATION_FOOD_GROWTH);
             int foodConsumption = _game._productionManager.CalculatePopulationFoodConsumption(planetIndex);
             tooltipLines.Add($"Food consumption: -{foodConsumption} food ({Constants.POPULATION_FOOD_CONSUMPTION} pop per food)");
-            tooltipLines.Add($"Modifiers:\nBase: {Constants.POPULATION_BASE_GROWTH:P0}\nTemp factor: {dataList.PopulationModifier:P0}\nFood factor: {result:P0}");
+            tooltipLines.Add($"Growth: {Constants.GROWTH_PER_SURPLUS_FOOD} per surplus food x {dataList.PopulationModifier:P0} (temperature)");
+
+            // The limit goes at the top so that a long region list cannot hide it
+            tooltipLines.Insert(0, $"Max population: {Functions.GetMaxPopulation(planet)} " +
+                $"({Functions.GetExploredRegionCount(planet)} explored regions, {dataList.CapacityModifier:P0} for temperature)\n" +
+                $"Specialists: {planet.Specialists.Sum()} ({planet.Specialists.Sum() * Constants.SPECIALIST_POP} colonists)");
 
             return string.Join("\n", tooltipLines);
         }
@@ -211,6 +220,14 @@ namespace BroadenHorizons.Screens
 
             float xOffset = _game._bitmapFontBig.MeasureString(_game.Planets[_game.CurrentPlanet].Name.ToUpper()).Width / 2;
             _game._spriteBatch.DrawString(_game._bitmapFontBig, _game.Planets[_game.CurrentPlanet].Name.ToUpper(), new Vector2(Constants.SCREEN_WIDTH / 2 - xOffset, Constants.TOP_BAR_HEIGHT + 10), Color.White);
+
+            if (_game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
+            {
+                UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, SpecialistsButton,
+                    $"Specialists ({_game.Planets[_game.CurrentPlanet].Specialists.Sum()})",
+                    SpecialistsButton.Contains(_game.mousePos) ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
+                    _game._bitmapFont);
+            }
 
             // Draw planet surface
             for (int i = 0; i <= Constants.MAX_PLANET_DIMENS; i++)
@@ -300,6 +317,18 @@ namespace BroadenHorizons.Screens
                 Vector2 regCenter = new Vector2(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
                 UnitType unitType = GameData.UnitTypesByType[unit.Type];
                 Texture2D unitTexture = _game.Textures[unitType.TextureId];
+                // A unit working the improvement gets a small full-colour icon at the bottom of the hexagon,
+                // so it cannot be confused with a unit that is just standing in the region
+                if (unit.Status == UnitStatus.InImprovement)
+                {
+                    float scale = Constants.UNIT_OCCUPANT_ICON_SIZE / unitTexture.Height;
+                    Vector2 position = new Vector2(
+                        regCenter.X - unitTexture.Width * scale / 2f,
+                        regCenter.Y + Constants.HEX_SIZE * 0.22f);
+                    _game._spriteBatch.Draw(unitTexture, position, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                    continue;
+                }
+
                 // Same size as before: independent of the (now more compact) menu row height
                 float gridScale = (float)Constants.UNIT_GRID_ICON_SIZE / unitTexture.Height * Constants.UNIT_GRID_SCALE;
                 Color gridColor = (unit.Status != UnitStatus.Idle) ? Color.Gray * 0.7f : Color.White;

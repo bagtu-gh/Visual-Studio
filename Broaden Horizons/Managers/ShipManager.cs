@@ -651,6 +651,8 @@ namespace BroadenHorizons
                 var materialsStatus = origin.Mat < Constants.COLONY_MATERIAL_CARGO ? "Insufficient" : "Sufficient";
 
                 reason = $"Not enough resources.\nColonization requires {Constants.COLONY_POPULATION_COST} unassigned colonists ({populationStatus}),\n{Constants.COLONY_FOOD_CARGO} food ({foodStatus}), and {Constants.COLONY_MATERIAL_CARGO} materials ({materialsStatus}).";
+                if (freePopulation < Constants.COLONY_POPULATION_COST)
+                    reason += "\nDismiss specialists or stop production in a region.";
                 return false;
             }
 

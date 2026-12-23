@@ -47,7 +47,12 @@ namespace BroadenHorizons
             bool affordable = planet.Food >= unit.FoodCost &&
                               planet.Mat >= unit.MatCost &&
                               Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= unit.PopCost;
-            return affordable ? CommandResult.Ok() : CommandResult.Fail(NotEnoughResources);
+            if (affordable) return CommandResult.Ok();
+
+            // Never free colonists automatically: tell the player what can be done
+            return Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) < unit.PopCost
+                ? CommandResult.Fail($"Not enough free colonists ({unit.PopCost} needed).\nDismiss specialists or stop production in a region.")
+                : CommandResult.Fail(NotEnoughResources);
         }
 
         public CommandResult RecruitUnit(int planetIndex, int unitTypeIndex)
@@ -97,7 +102,7 @@ namespace BroadenHorizons
             if (region == unit.Region && unit.Type == UnitTypeEnum.Builders && habitat >= 0 && improvement == -1)
                 return UnitOrder.Build;
 
-            if (region == unit.Region && improvement >= 0 && planet.OccupiedByUnit[region] == -1 &&
+            if (region == unit.Region && improvement >= 0 && planet.HabitatPopulated[region] && planet.OccupiedByUnit[region] == -1 &&
                 unit.Type == s.World.PlanetImprovements[improvement].AllowedUnit)
                 return UnitOrder.Occupy;
 
@@ -197,6 +202,31 @@ namespace BroadenHorizons
             });
         }
 
+        // ---------------------------------------------------------------- Specialists
+
+        public CommandResult CanAddSpecialist(int planetIndex)
+        {
+            Planet planet = _sessionProvider().World.Planets[planetIndex];
+            return Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= Constants.SPECIALIST_POP
+                ? CommandResult.Ok()
+                : CommandResult.Fail($"A specialist needs {Constants.SPECIALIST_POP} free colonists.");
+        }
+
+        public CommandResult AddSpecialist(int planetIndex, ResourceType resource)
+        {
+            CommandResult check = CanAddSpecialist(planetIndex);
+            if (check.Success)
+                _sessionProvider().World.Planets[planetIndex].Specialists[(int)resource]++;
+            return check;
+        }
+
+        public void RemoveSpecialist(int planetIndex, ResourceType resource)
+        {
+            int[] specialists = _sessionProvider().World.Planets[planetIndex].Specialists;
+            if (specialists[(int)resource] > 0)
+                specialists[(int)resource]--;
+        }
+
         // ---------------------------------------------------------------- Populating regions
 
         public CommandResult CanPopulateRegion(int planetIndex, int region)
@@ -212,7 +242,12 @@ namespace BroadenHorizons
 
         public void SetRegionPopulated(int planetIndex, int region, bool populated)
         {
-            _sessionProvider().World.Planets[planetIndex].HabitatPopulated[region] = populated;
+            GameSession s = _sessionProvider();
+            Planet planet = s.World.Planets[planetIndex];
+            if (populated)
+                planet.HabitatPopulated[region] = true;
+            else
+                s.Services.Units.UnpopulateRegion(planet, region);   // also evicts the unit working there
         }
     }
 }

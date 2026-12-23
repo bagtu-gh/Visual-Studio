@@ -11,9 +11,17 @@ namespace BroadenHorizons
         public const int SCREEN_HEIGHT = 900;
         public const int MIN_PLANET_DISTANCE = 150;
         public const int TERRAFORMER_TEMP_CHANGE = 1;
-        public const float POPULATION_BASE_GROWTH = 0.04f;
-        public const float POPULATION_FOOD_GROWTH = 0.01f;
         public const int POPULATION_FOOD_CONSUMPTION = 75;
+
+        // Population limit: (city + per explored region) x temperature capacity factor
+        public const int CITY_POPULATION_CAPACITY = 100;
+        public const int REGION_POPULATION_CAPACITY = 45;
+        // Growth and famine
+        public const int GROWTH_PER_SURPLUS_FOOD = 2;
+        public const float MAX_GROWTH_FRACTION = 0.10f;
+        public const int FAMINE_LOSS_PER_FOOD = 5;
+        // Free colonists needed for one specialist (+1 per turn of the chosen resource)
+        public const int SPECIALIST_POP = 50;
         public const int SCROLL_SPEED = 20;
         public const int MIN_PLANET_DIMENS = 12;
         public const int MAX_PLANET_DIMENS = 36;
@@ -31,6 +39,7 @@ namespace BroadenHorizons
         public const int UNIT_MENU_PADDING = 10;
         public const float UNEXPLORED_SCALE = 0.08f;
         public const float UNIT_GRID_SCALE = 0.45f;
+        public const float UNIT_OCCUPANT_ICON_SIZE = 32f;      // icon of a unit working an improvement
         public const int RECRUIT_MENU_X = 1225;
 
         public const int NUM_STARS = 300;

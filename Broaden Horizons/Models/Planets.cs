@@ -18,6 +18,8 @@ namespace BroadenHorizons
         public List<string> RegionBonuses { get; set; } = [];
         public List<int> RegionBonusRegions { get; set; } = [.. Enumerable.Repeat(-1, 37)];
         public PlanetStatus Status { get; set; } = PlanetStatus.Unexplored;
+        /// <summary>Specialists per resource, indexed by <see cref="ResourceType"/>.</summary>
+        public int[] Specialists { get; set; } = new int[4];
         public int Food { get; set; } = 0;
         public int Mat { get; set; } = 0;
         public int Energy { get; set; } = 0;
@@ -30,7 +32,8 @@ namespace BroadenHorizons
         public string Name { get; set; }
         public int MinTemp { get; set; }
         public int MaxTemp { get; set; }
-        public float PopulationModifier { get; set; }
+        public float PopulationModifier { get; set; }   // growth factor
+        public float CapacityModifier { get; set; }     // population limit factor
         public Color TintColor { get; set; }
     }
 

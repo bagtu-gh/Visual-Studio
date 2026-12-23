@@ -82,6 +82,22 @@ namespace BroadenHorizons
             }
         }
 
+        /// <summary>
+        /// Stops production in a region. The unit working in its improvement, if any, leaves it and becomes idle.
+        /// Returns that unit, or null if the region had none.
+        /// </summary>
+        public Unit UnpopulateRegion(Planet planet, int region)
+        {
+            planet.HabitatPopulated[region] = false;
+
+            Unit unit = GetUnitById(planet.OccupiedByUnit[region]);
+            planet.OccupiedByUnit[region] = -1;
+            if (unit != null)
+                unit.Status = UnitStatus.Idle;
+
+            return unit;
+        }
+
         private static List<int> GetAvailableDestinations(Unit unit, int planetIndex, Planet planet, int[] neighbors, List<HabitatType> habitatTypes, List<UnitType> unitTypes, List<PlanetImprovement> improvements, List<TurnAction> turnActions)
         {
             var destinations = new List<int>();
@@ -118,7 +134,8 @@ namespace BroadenHorizons
                 if (available.Count > 0)
                     destinations.Add(currentReg);
             }
-            if (imp >= 0 && planet.OccupiedByUnit[currentReg] == -1 &&
+            // Improvements can only be occupied while their region is populated
+            if (imp >= 0 && planet.HabitatPopulated[currentReg] && planet.OccupiedByUnit[currentReg] == -1 &&
                 habitatTypes[hab].Type == improvements[imp].AllowedHabitat &&
                 unitCode == improvements[imp].AllowedUnit)
             {

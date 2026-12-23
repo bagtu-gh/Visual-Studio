@@ -131,6 +131,38 @@ namespace BroadenHorizons.Screens
             _game.requireMouseRelease = true;
         }
 
+        // ================================================================ Specialists
+
+        public void OnSpecialistsClicked()
+        {
+            int planetIndex = _game.CurrentPlanet;
+            Planet planet = _game.Planets[planetIndex];
+            ClearUnitSelection();
+
+            ResourceType[] resources = Enum.GetValues<ResourceType>();
+            bool canAdd = Actions.CanAddSpecialist(planetIndex).Success;
+
+            // First the "add" options, then the "dismiss" ones, in resource order
+            List<string> options = resources.Select(r => $"Add {r} specialist (now {planet.Specialists[(int)r]})")
+                .Concat(resources.Select(r => $"Dismiss {r} specialist"))
+                .ToList();
+            List<bool> selectable = resources.Select(_ => canAdd)
+                .Concat(resources.Select(r => planet.Specialists[(int)r] > 0))
+                .ToList();
+
+            int free = Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned);
+            _game._messageManager.ShowSelection($"Specialists - free colonists: {free}", options, selected =>
+            {
+                _game.requireMouseRelease = true;
+                if (selected < 0) return; // cancelled
+
+                ResourceType resource = resources[selected % resources.Length];
+                if (selected < resources.Length) Actions.AddSpecialist(planetIndex, resource);
+                else Actions.RemoveSpecialist(planetIndex, resource);
+            }, selectable);
+            _game.requireMouseRelease = true;
+        }
+
         // ================================================================ The planet itself
 
         /// <summary>A click on the planet surface: give an order to the selected unit, or populate/unpopulate a region.</summary>
@@ -253,13 +285,13 @@ namespace BroadenHorizons.Screens
             PlanetImprovement improvement = _game.PlanetImprovements[_game.Planets[_game.CurrentPlanet].Improvements[region]];
             UnitType unitType = GameData.UnitTypesByType[unit.Type];
 
-            _game._messageManager.Show($"Occupy {improvement.Name}?\nIt will provide extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science.\nThe unit will remain here without consuming resources.", MessageType.Confirm, result =>
+            _game._messageManager.Show($"Occupy {improvement.Name}?\nIt will provide extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science, {unitType.ExtraEnergyProd} energy.\nThe unit will keep consuming its maintenance.", MessageType.Confirm, result =>
             {
                 if (result)
                 {
                     Actions.OccupyImprovement(unit, region);
                     _possibleDestinations.Clear();
-                    Info($"Occupied {improvement.Name} with {unitType.Name},\ngaining extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science.\nThe unit will remain here without consuming resources.");
+                    Info($"Occupied {improvement.Name} with {unitType.Name},\ngaining extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science, {unitType.ExtraEnergyProd} energy.\nThe unit will keep consuming its maintenance.");
                 }
             }, "CONFIRMATION");
             _possibleDestinations.Clear();
@@ -307,7 +339,11 @@ namespace BroadenHorizons.Screens
 
             if (planet.HabitatPopulated[clickedReg])
             {
-                _game._messageManager.Show($"Do you want to stop production in region {clickedReg}?\nThis will free up {popNeeded} colonists.", MessageType.Confirm, result =>
+                // Warn before confirming if a unit is going to be evicted
+                Unit occupant = _game._unitManager.GetUnitById(planet.OccupiedByUnit[clickedReg]);
+                string evictionWarning = occupant != null ? $"\n{occupant.Name} will leave the region and become idle." : "";
+
+                _game._messageManager.Show($"Do you want to stop production in region {clickedReg}?\nThis will free up {popNeeded} colonists.{evictionWarning}", MessageType.Confirm, result =>
                 {
                     if (result) Actions.SetRegionPopulated(planetIndex, clickedReg, false);
                     _selectedRegion = -1;

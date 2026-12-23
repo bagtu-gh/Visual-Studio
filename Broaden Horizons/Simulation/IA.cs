@@ -897,7 +897,8 @@ namespace BroadenHorizons
             return
                 unitType.ExtraFoodProd * (needs.Food ? 8 : 3) +
                 unitType.ExtraMatProd * (needs.Materials ? 7 : 4) +
-                unitType.ExtraSciProd * (needs.Science ? 6 : 2) -
+                unitType.ExtraSciProd * (needs.Science ? 6 : 2) +
+                unitType.ExtraEnergyProd * (needs.Energy ? 9 : 2) -
                 unitType.FoodMaint * 2 -
                 unitType.MatMaint * 2;
         }

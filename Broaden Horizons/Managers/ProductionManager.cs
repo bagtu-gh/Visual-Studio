@@ -69,20 +69,17 @@ namespace BroadenHorizons
                     $"Population Consumption ({_planets[planetIndex].Population} Pop): -{populationFoodConsumption} Food");
             }
 
-            // Unit maintenance: active units consume maintenance
+            // Unit maintenance: every unit consumes it, whatever its status or region
             foreach (var unit in _unitManager.GetUnitsOnPlanet(planetIndex))
             {
-                if (unit.Status != UnitStatus.InImprovement) // only active units count toward maintenance here
-                {
-                    int foodMaint = _unitTypesByType[unit.Type].FoodMaint;
-                    int matMaint = _unitTypesByType[unit.Type].MatMaint;
+                int foodMaint = _unitTypesByType[unit.Type].FoodMaint;
+                int matMaint = _unitTypesByType[unit.Type].MatMaint;
 
-                    result.Food -= foodMaint;
-                    result.Materials -= matMaint;
+                result.Food -= foodMaint;
+                result.Materials -= matMaint;
 
-                    if (foodMaint != 0) result.AddLine(ResourceType.Food, $"{unit.Name} Maintenance: -{foodMaint} Food");
-                    if (matMaint != 0) result.AddLine(ResourceType.Materials, $"{unit.Name} Maintenance: -{matMaint} Materials");
-                }
+                if (foodMaint != 0) result.AddLine(ResourceType.Food, $"{unit.Name} Maintenance: -{foodMaint} Food");
+                if (matMaint != 0) result.AddLine(ResourceType.Materials, $"{unit.Name} Maintenance: -{matMaint} Materials");
             }
 
             // Ship maintenance: maintenance is applied to the planet the ship is assigned to
@@ -175,6 +172,7 @@ namespace BroadenHorizons
                             modFood += unitType.ExtraFoodProd;
                             modMat += unitType.ExtraMatProd;
                             modSci += unitType.ExtraSciProd;
+                            modEng += unitType.ExtraEnergyProd;
                         }
                     }
                 }
@@ -195,6 +193,18 @@ namespace BroadenHorizons
 
                 var baseEngLine = FormatResourceLine(ResourceType.Energy, habitat.Name, t, baseEng, modEng);
                 if (baseEngLine != null) result.AddLine(ResourceType.Energy, baseEngLine);
+            }
+
+            // Specialists: +1 per turn each
+            int[] specialists = _planets[planetIndex].Specialists;
+            result.Food += specialists[(int)ResourceType.Food];
+            result.Materials += specialists[(int)ResourceType.Materials];
+            result.Science += specialists[(int)ResourceType.Science];
+            result.Energy += specialists[(int)ResourceType.Energy];
+            foreach (ResourceType resource in Enum.GetValues<ResourceType>())
+            {
+                int count = specialists[(int)resource];
+                if (count > 0) result.AddLine(resource, $"Specialists: +{count} {resource}");
             }
 
             // Apply non-maintenance region bonuses that are implemented by RegionBonusManager
@@ -332,11 +342,12 @@ namespace BroadenHorizons
                     if (occupiedUnit != null)
                     {
                         UnitType unitType = _unitTypesByType[occupiedUnit.Type];
-                        tooltipLines.Add($"Occupied by: {occupiedUnit.Name} ({unitType.Name})");
+                        tooltipLines.Add($"Occupied by: {unitType.Name}");
                         tooltipLines.Add($"Extra Production:");
                         tooltipLines.Add($"  Food: {Functions.GetSignedValue(unitType.ExtraFoodProd)}");
                         tooltipLines.Add($"  Materials: {Functions.GetSignedValue(unitType.ExtraMatProd)}");
                         tooltipLines.Add($"  Science: {Functions.GetSignedValue(unitType.ExtraSciProd)}");
+                        tooltipLines.Add($"  Energy: {Functions.GetSignedValue(unitType.ExtraEnergyProd)}");
                     }
                 }
             }

@@ -357,16 +357,39 @@ namespace BroadenHorizons
             {
                 while (planet.Population < Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned))
                 {
+                    // Specialists are lost first, then regions
+                    if (TryRemoveSpecialist(planet, summary))
+                        continue;
+
                     int highestPopulatedIndex = planet.HabitatPopulated
                         .Select((populated, index) => new { populated, index })
                         .Where(x => x.populated)
                         .Select(x => x.index)
                         .DefaultIfEmpty(-1) // in case no true values are found
                         .Max();
-                    planet.HabitatPopulated[highestPopulatedIndex] = false;
+                    if (highestPopulatedIndex < 0)
+                        break; // Nothing left to unpopulate
+
+                    Unit evicted = _session.Services.Units.UnpopulateRegion(planet, highestPopulatedIndex);
                     summary.Add($"Warning! Region {highestPopulatedIndex} ({GameData.HabitatTypes[planet.Habitat[highestPopulatedIndex]].Name}) at {planet.Name} is now unpopulated\n due to population loss.");
+
+                    if (evicted != null)
+                        summary.Add($"{evicted.Name} left region {highestPopulatedIndex} at {planet.Name} and is now idle.");
                 }
             }
+        }
+
+        // Removes one specialist from the most staffed resource; on a tie, food is the last one to go
+        private static bool TryRemoveSpecialist(Planet planet, List<string> summary)
+        {
+            ResourceType[] order = [ResourceType.Science, ResourceType.Materials, ResourceType.Energy, ResourceType.Food];
+            ResourceType resource = order.MaxBy(r => planet.Specialists[(int)r]);
+            if (planet.Specialists[(int)resource] == 0)
+                return false;
+
+            planet.Specialists[(int)resource]--;
+            summary.Add($"Warning! A {resource} specialist at {planet.Name} has been lost due to population loss.");
+            return true;
         }
 
         private void ProcessShortages(List<string> summary)
@@ -378,9 +401,9 @@ namespace BroadenHorizons
 
                 if (planet.Food < 0)
                 {
-                    int foodShortage = -planet.Food;
-                    int populationLoss = (int)Math.Ceiling(foodShortage / 10.0);
-                    planet.Population = Math.Max(0, planet.Population - populationLoss);
+                    int populationLoss = Functions.GetFamineLoss(planet.Population, planet.Food);
+                    planet.Population -= populationLoss;
+                    planet.Food = 0; // the deficit has been paid with colonists
 
                     summary.Add($"Food shortage at {planet.Name}! Population decreased by {populationLoss}.");
                 }

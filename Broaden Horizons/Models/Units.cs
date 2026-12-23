@@ -22,6 +22,7 @@ namespace BroadenHorizons
         public int ExtraFoodProd { get; set; } = 0;
         public int ExtraMatProd { get; set; } = 0;
         public int ExtraSciProd { get; set; } = 0;
+        public int ExtraEnergyProd { get; set; } = 0;
         public TextureId TextureId { get; set; }
         public int RecruitTurns { get; set; }
         public int RequiredTech { get; set; }
@@ -30,12 +31,11 @@ namespace BroadenHorizons
     public enum UnitTypeEnum
     {
         Explorers = 0,
-        Farmers = 1,
-        Miners = 2,
+        Providers = 1,
+        Prospectors = 2,
         Scientists = 3,
         Builders = 4,
-        Harvesters = 5,
-        Fishermen = 6
+        Engineers = 5
     }
 	
 	public enum UnitStatus

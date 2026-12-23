@@ -95,6 +95,7 @@ namespace BroadenHorizons
             MinTemp = int.MinValue,
             MaxTemp = int.MaxValue,
             PopulationModifier = 0f,
+            CapacityModifier = 0f,
             TintColor = Color.Gray
         };
 
@@ -107,19 +108,55 @@ namespace BroadenHorizons
             }
             return UnknownTemperatureRange; // default values
         }
+        /// <summary>Regions already explored, not counting the city.</summary>
+        public static int GetExploredRegionCount(Planet planet)
+        {
+            int count = 0;
+            for (int i = 1; i <= Constants.MAX_PLANET_DIMENS; i++)
+            {
+                if (planet.Habitat[i] >= 0)
+                    count++;
+            }
+            return count;
+        }
+
+        public static int GetMaxPopulation(Planet planet)
+        {
+            int capacity = Constants.CITY_POPULATION_CAPACITY +
+                           Constants.REGION_POPULATION_CAPACITY * GetExploredRegionCount(planet);
+            return (int)Math.Round(capacity * GetTemperatureRangeData(planet.Temperature).CapacityModifier);
+        }
+
         /// <summary>
-        /// Population change for one turn (numeric version, no string round-trip).
+        /// Population growth for one turn from the food surplus. Deficits cause no change here:
+        /// people are only lost when the food stock runs out (see <see cref="GetFamineLoss"/>).
         /// </summary>
         public static int CalculatePopulationChange(Planet planet, int deltaFood)
         {
-            TemperatureRange range = GetTemperatureRangeData(planet.Temperature);
-            double result = (deltaFood >= 0) ? (1 + deltaFood * Constants.POPULATION_FOOD_GROWTH) : (0.5 + deltaFood * Constants.POPULATION_FOOD_GROWTH);
-            return (int)(planet.Population * Constants.POPULATION_BASE_GROWTH * range.PopulationModifier * result);
+            if (deltaFood <= 0 || planet.Population <= 0) return 0;
+
+            // A planet above its limit does not grow, but it does not lose people either
+            int room = GetMaxPopulation(planet) - planet.Population;
+            if (room <= 0) return 0;
+
+            float temperatureFactor = GetTemperatureRangeData(planet.Temperature).PopulationModifier;
+            int growth = (int)Math.Round(deltaFood * Constants.GROWTH_PER_SURPLUS_FOOD * temperatureFactor, MidpointRounding.AwayFromZero);
+            int maxGrowth = Math.Max(1, (int)(planet.Population * Constants.MAX_GROWTH_FRACTION));
+            return Math.Min(Math.Clamp(growth, 1, maxGrowth), room);
         }
+
+        /// <summary>Colonists lost when the food stock is below zero.</summary>
+        public static int GetFamineLoss(int population, int foodStock) =>
+            foodStock < 0 ? Math.Min(population, -foodStock * Constants.FAMINE_LOSS_PER_FOOD) : 0;
 
         public static string GetPopModifier(Planet planet, int DeltaFood)
         {
-            return GetSignedValue(CalculatePopulationChange(planet, DeltaFood));
+            // Expected change next turn, including famine
+            int foodAfter = planet.Food + DeltaFood;
+            int change = foodAfter < 0
+                ? -GetFamineLoss(planet.Population, foodAfter)
+                : CalculatePopulationChange(planet, DeltaFood);
+            return GetSignedValue(change);
         }
 
         public static int GetPlanetPopulation(Planet planet, PopulationAllocationType type)
@@ -132,6 +169,7 @@ namespace BroadenHorizons
                     count += GameData.HabitatTypes[planet.Habitat[i]].PopNeeded;
                 }
             }
+            count += planet.Specialists.Sum() * Constants.SPECIALIST_POP;
             return type switch
             {
                 PopulationAllocationType.Assigned => count,
