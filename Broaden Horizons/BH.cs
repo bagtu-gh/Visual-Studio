@@ -19,7 +19,6 @@ namespace BroadenHorizons
         internal GraphicsDeviceManager _graphics;
         internal SpriteBatch _spriteBatch;
         internal int PosX, PosY;
-        internal int MouseMapX, MouseMapY;
         internal TopBarRenderer _topBar;
         internal RegionData[] RegionDatas = new RegionData[37];
         public Planet[] Planets = new Planet[GameSettings.DefaultNumberOfPlanets];
@@ -40,6 +39,7 @@ namespace BroadenHorizons
         internal EventManager _eventManager;
         internal PlanetActions _planetActions;
         internal Vector2 ScrollOffset = Vector2.Zero;
+        internal float GalaxyZoom = 1f;
         public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
         public enum SaveLoadMode { Load, Save }
         internal GameState CurrentState = GameState.MainMenu;
@@ -195,7 +195,6 @@ namespace BroadenHorizons
             _pixel.SetData([Color.White]);
 
             _logoTexture = Content.Load<Texture2D>("images/LogoBH");
-            Textures[TextureId.Galaxy] = Content.Load<Texture2D>("images/Galaxy");
             Textures[TextureId.Planet] = Content.Load<Texture2D>("images/planet_transp");
             Textures[TextureId.Unexplored] = Content.Load<Texture2D>("images/Unexplored");
             Textures[TextureId.Food] = Content.Load<Texture2D>("images/Food");
@@ -344,18 +343,38 @@ namespace BroadenHorizons
         }
 
         /// <summary>
+        /// Scatters the background stars. They also cover a margin of half a map on every side, so the view
+        /// has no visible edge when the window is wider or taller than the map.
+        /// </summary>
+        private void GenerateStars()
+        {
+            int marginX = Settings.MapWidth / 2;
+            int marginY = Settings.MapHeight / 2;
+
+            // Same star density on every map size
+            var (mediumWidth, mediumHeight) = Constants.MapDimensions[MapSize.Medium];
+            int starCount = (int)((long)Constants.NUM_STARS * Settings.MapWidth * Settings.MapHeight / (mediumWidth * mediumHeight));
+
+            StarPositions = new List<Vector2>(starCount);
+            for (int i = 0; i < starCount; i++)
+            {
+                StarPositions.Add(new Vector2(
+                    Rand.Next(-marginX, Settings.MapWidth + marginX),
+                    Rand.Next(-marginY, Settings.MapHeight + marginY)));
+            }
+        }
+
+        /// <summary>
         /// Starts a new game. Returns false (leaving the current game untouched) if the galaxy could not be generated.
         /// </summary>
         internal bool NewGame()
         {
-            var galaxyTexture = Textures[TextureId.Galaxy];
-
             // Placement is random and can occasionally fail: retry a few times before giving up.
             List<Vector2> points = null;
             for (int attempt = 0; attempt < 25; attempt++)
             {
                 points = PlanetGenerator.GenerateSpacedPoints(
-                    galaxyTexture.Width, galaxyTexture.Height,
+                    Settings.MapWidth, Settings.MapHeight,
                     Constants.MIN_PLANET_DISTANCE, Settings.NumberOfPlanets,
                     Constants.MAX_PLANET_ATTEMPTS, Rand);
                 if (points.Count == Settings.NumberOfPlanets)
@@ -381,6 +400,7 @@ namespace BroadenHorizons
             State.NextId = 0;
             _planetScreen.ResetSelection();
             ScrollOffset = Vector2.Zero;
+            GalaxyZoom = 1f;
             PosX = 0; PosY = 0;
             CurrentPlanet = -1;
 
@@ -408,14 +428,7 @@ namespace BroadenHorizons
             }
 
             // Stars
-            StarPositions = new List<Vector2>();
-            for (int i = 0; i < Constants.NUM_STARS; i++)
-            {
-                StarPositions.Add(new Vector2(
-                    Rand.Next(0, Textures[TextureId.Galaxy].Width),
-                    Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[TextureId.Galaxy].Height)
-                ));
-            }
+            GenerateStars();
 
             // Planets
             for (int i = 0; i < points.Count; i++)
@@ -449,8 +462,8 @@ namespace BroadenHorizons
                 Planets[0].XPos - Constants.SCREEN_WIDTH / 2f,
                 Planets[0].YPos - Constants.SCREEN_HEIGHT / 2f
             );
-            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0, Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH);
-            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Textures[TextureId.Galaxy].Height - Constants.SCREEN_HEIGHT);
+            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0, Settings.MapWidth - Constants.SCREEN_WIDTH);
+            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Settings.MapHeight - Constants.SCREEN_HEIGHT);
             PosX = (int)ScrollOffset.X;
             PosY = (int)ScrollOffset.Y;
 
@@ -473,8 +486,6 @@ namespace BroadenHorizons
                 var keyboard = Keyboard.GetState();
                 var mouse = Mouse.GetState();
                 mousePos = mouse.Position.ToVector2();
-                MouseMapX = (int)(mouse.X + ScrollOffset.X);
-                MouseMapY = (int)(mouse.Y + ScrollOffset.Y);
 
                 if (_messageManager.IsActive)
                 {

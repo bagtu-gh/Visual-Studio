@@ -15,17 +15,64 @@ namespace BroadenHorizons.Screens
             _game = game;
         }
 
+        private static float ViewportHeight => Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT;
+
+        // Zoom level at which the whole map fits in the area below the top bar
+        private float MinZoom => Math.Min(1f, Math.Min(
+            Constants.SCREEN_WIDTH / (float)_game.Settings.MapWidth, ViewportHeight / _game.Settings.MapHeight));
+
+        private Vector2 WorldToScreen(Vector2 world) => (world - _game.ScrollOffset) * _game.GalaxyZoom;
+
+        private Vector2 ScreenToWorld(Vector2 screen) => screen / _game.GalaxyZoom + _game.ScrollOffset;
+
+        // Unexplored planets are drawn small and must not reveal their real size
+        private static float GetPlanetSize(Planet planet) =>
+            planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored
+                ? planet.Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS
+                : Constants.PLANET_GALAXY_SCALE / 3f;
+
+        // Mouse wheel zoom: the map point under the cursor stays under the cursor
+        private void UpdateZoom(MouseState mouse)
+        {
+            int wheel = mouse.ScrollWheelValue - _game._prevMouse.ScrollWheelValue;
+            if (wheel == 0 || mouse.Y < Constants.TOP_BAR_HEIGHT) return;
+
+            Vector2 cursor = new Vector2(mouse.X, mouse.Y);
+            Vector2 anchor = ScreenToWorld(cursor);
+            // 120 units per wheel notch
+            float factor = MathF.Pow(Constants.GALAXY_ZOOM_STEP, wheel / 120f);
+            _game.GalaxyZoom = MathHelper.Clamp(_game.GalaxyZoom * factor, MinZoom, Constants.GALAXY_MAX_ZOOM);
+            _game.ScrollOffset = anchor - cursor / _game.GalaxyZoom;
+        }
+
+        // Keeps the view inside the map, centring it on any axis where the map is smaller than the view
+        private void ClampScroll()
+        {
+            float zoom = _game.GalaxyZoom;
+
+            // The map area starts at world Y = TOP_BAR_HEIGHT
+            _game.ScrollOffset.X = ClampOrCentre(_game.ScrollOffset.X, 0f, _game.Settings.MapWidth - Constants.SCREEN_WIDTH / zoom);
+            _game.ScrollOffset.Y = ClampOrCentre(_game.ScrollOffset.Y,
+                Constants.TOP_BAR_HEIGHT - Constants.TOP_BAR_HEIGHT / zoom,
+                _game.Settings.MapHeight + Constants.TOP_BAR_HEIGHT - Constants.SCREEN_HEIGHT / zoom);
+        }
+
+        private static float ClampOrCentre(float value, float min, float max) =>
+            max < min ? (min + max) / 2f : MathHelper.Clamp(value, min, max);
+
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
             _game.tooltipText = "";
-            if (keyboard.IsKeyDown(Keys.Right) || keyboard.IsKeyDown(Keys.D)) _game.ScrollOffset.X += Constants.SCROLL_SPEED;
-            if (keyboard.IsKeyDown(Keys.Left) || keyboard.IsKeyDown(Keys.A)) _game.ScrollOffset.X -= Constants.SCROLL_SPEED;
-            if (keyboard.IsKeyDown(Keys.Down) || keyboard.IsKeyDown(Keys.S)) _game.ScrollOffset.Y += Constants.SCROLL_SPEED;
-            if (keyboard.IsKeyDown(Keys.Up) || keyboard.IsKeyDown(Keys.W)) _game.ScrollOffset.Y -= Constants.SCROLL_SPEED;
+            UpdateZoom(mouse);
 
-            _game.ScrollOffset.X = MathHelper.Clamp(_game.ScrollOffset.X, 0, _game.Textures.ContainsKey(TextureId.Galaxy) ? _game.Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH : 0);
-            float maxScrollY = Math.Max(0, _game.Textures[TextureId.Galaxy].Height - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
-            _game.ScrollOffset.Y = MathHelper.Clamp(_game.ScrollOffset.Y, 0, maxScrollY);
+            // Keyboard panning covers the same screen distance at any zoom level
+            float scrollStep = Constants.SCROLL_SPEED / _game.GalaxyZoom;
+            if (keyboard.IsKeyDown(Keys.Right) || keyboard.IsKeyDown(Keys.D)) _game.ScrollOffset.X += scrollStep;
+            if (keyboard.IsKeyDown(Keys.Left) || keyboard.IsKeyDown(Keys.A)) _game.ScrollOffset.X -= scrollStep;
+            if (keyboard.IsKeyDown(Keys.Down) || keyboard.IsKeyDown(Keys.S)) _game.ScrollOffset.Y += scrollStep;
+            if (keyboard.IsKeyDown(Keys.Up) || keyboard.IsKeyDown(Keys.W)) _game.ScrollOffset.Y -= scrollStep;
+
+            ClampScroll();
 
             _game.PosX = (int)_game.ScrollOffset.X;
             _game.PosY = (int)_game.ScrollOffset.Y;
@@ -91,10 +138,9 @@ namespace BroadenHorizons.Screens
                 {
                     for (int i = 0; i < _game.Planets.Length; i++)
                     {
-                        float dist = Vector2.Distance(new Vector2(_game.MouseMapX, _game.MouseMapY), new Vector2(_game.Planets[i].XPos, _game.Planets[i].YPos));
-                        bool known = _game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored;
-                        // Same size that Draw() uses (unexplored planets are drawn small and must not reveal their real size)
-                        float size = known ? _game.Planets[i].Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS : Constants.PLANET_GALAXY_SCALE / 3f;
+                        float dist = Vector2.Distance(ScreenToWorld(_game.mousePos), new Vector2(_game.Planets[i].XPos, _game.Planets[i].YPos));
+                        // Keep small planets clickable when zoomed out (at least 8 pixels of radius)
+                        float size = Math.Max(GetPlanetSize(_game.Planets[i]), 16f / _game.GalaxyZoom);
                         if (dist <= size / 2)
                         {
                             if (_game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored)
@@ -124,18 +170,16 @@ namespace BroadenHorizons.Screens
         public void Draw(GameTime gameTime)
         {
             _game.GraphicsDevice.Clear(Color.Black);
-            Vector2 mapPosition = new Vector2(-_game.ScrollOffset.X, Constants.TOP_BAR_HEIGHT - _game.ScrollOffset.Y);
-            _game._spriteBatch.Draw(_game.Textures[TextureId.Galaxy], mapPosition, null, Color.White);
-
+            float zoom = _game.GalaxyZoom;
             foreach (var star in _game.StarPositions)
             {
-                _game._spriteBatch.Draw(_game._pixel, star - _game.ScrollOffset, Color.White);
+                _game._spriteBatch.Draw(_game._pixel, WorldToScreen(star), Color.White);
             }
 
             for (int i = 0; i < _game.Planets.Length; i++)
             {
-                Vector2 pos = new Vector2(_game.Planets[i].XPos - _game.ScrollOffset.X, _game.Planets[i].YPos - _game.ScrollOffset.Y);
-                float size = (_game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored) ? _game.Planets[i].Dimens * Constants.PLANET_GALAXY_SCALE / Constants.MAX_PLANET_DIMENS : Constants.PLANET_GALAXY_SCALE / 3f;
+                Vector2 pos = WorldToScreen(new Vector2(_game.Planets[i].XPos, _game.Planets[i].YPos));
+                float size = GetPlanetSize(_game.Planets[i]) * zoom;
                 if (_game.Textures.ContainsKey(_game.Planets[i].TextureId))
                 {
                     float scale = size / _game.Textures[_game.Planets[i].TextureId].Width;
@@ -165,17 +209,17 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(labelX, labelY), Color.White);
             }
 
+            foreach (var ship in _game._shipManager.GetShipsInTransit())
+            {
+                var tex = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
+                Vector2 adjustedPosition = WorldToScreen(ship.CurrentPosition);
+                _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f, Vector2.Zero, 0.05f * zoom, SpriteEffects.None, 0f);
+            }
+
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             bool hasTechTreeActions = Tech.HasTechTreeActions(_game.Techs, _game._techManager.GlobalScience);
             UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions);
-
-            foreach (var ship in _game._shipManager.GetShipsInTransit())
-            {
-                var tex = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
-                Vector2 adjustedPosition = ship.CurrentPosition - _game.ScrollOffset;
-                _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f, Vector2.Zero, 0.05f, SpriteEffects.None, 0f);
-            }
 
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
         }

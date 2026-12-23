@@ -7,7 +7,6 @@ namespace BroadenHorizons
     [JsonConverter(typeof(TextureIdJsonConverter))]
     public enum TextureId
     {
-        Galaxy = 1,
         Planet = 2,
         Unexplored = 5,
         Food = 6,

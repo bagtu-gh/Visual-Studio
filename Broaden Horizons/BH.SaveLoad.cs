@@ -19,6 +19,7 @@ namespace BroadenHorizons
             public int SaveVersion { get; set; } = CurrentSaveVersion;
             public DateTime SavedAtUtc { get; set; } = DateTime.UtcNow;
             public int NumPlanets { get; set; }
+            public MapSize MapSize { get; set; } = MapSize.Medium;
 
             public bool? EventsEnabled { get; set; }
 
@@ -229,6 +230,7 @@ namespace BroadenHorizons
                 SaveVersion = CurrentSaveVersion,
                 SavedAtUtc = DateTime.UtcNow,
                 NumPlanets = Settings.NumberOfPlanets,
+                MapSize = Settings.MapSize,
 
                 // UI / selection
                 Turn = State.Turn,
@@ -291,6 +293,7 @@ namespace BroadenHorizons
                 throw new InvalidDataException("The save contains a ship that refers to a planet that does not exist.");
 
             Settings.NumberOfPlanets = savedPlanetCount;
+            Settings.MapSize = state.MapSize;
             if (state.EventsEnabled.HasValue) Settings.EventsEnabled = state.EventsEnabled.Value;
 
             // 1) Restore World Data (Planets, TurnActions, etc. — preserves Name/Dimens/Status)
@@ -356,14 +359,7 @@ namespace BroadenHorizons
             }
             else
             {
-                StarPositions = new List<Vector2>();
-                for (int i = 0; i < Constants.NUM_STARS; i++)
-                {
-                    StarPositions.Add(new Vector2(
-                        Rand.Next(0, Textures[TextureId.Galaxy].Width),
-                        Rand.Next(Constants.TOP_BAR_HEIGHT, Textures[TextureId.Galaxy].Height)
-                    ));
-                }
+                GenerateStars();
             }
 
             // 8) Restore turn log file
@@ -381,11 +377,10 @@ namespace BroadenHorizons
             _unitManager.SetUnitsAndId(state.Units);
             State.NextId = state.NextID;
 
-            // 9) Clamp scroll offsets
-            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0,
-                Textures.ContainsKey(TextureId.Galaxy) ? Textures[TextureId.Galaxy].Width - Constants.SCREEN_WIDTH : 0);
-            float maxScrollY = Math.Max(0, (Textures.ContainsKey(TextureId.Galaxy) ? Textures[TextureId.Galaxy].Height : 0) - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
-            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, maxScrollY);
+            // 9) Zoom is not saved: start at 100% and clamp scroll offsets
+            GalaxyZoom = 1f;
+            ScrollOffset.X = MathHelper.Clamp(ScrollOffset.X, 0, Settings.MapWidth - Constants.SCREEN_WIDTH);
+            ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Settings.MapHeight - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
             PosX = (int)ScrollOffset.X;
             PosY = (int)ScrollOffset.Y;
         }

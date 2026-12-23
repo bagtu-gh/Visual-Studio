@@ -9,10 +9,12 @@ namespace BroadenHorizons.Screens
     public class PreferencesScreen
     {
         private readonly BH _game;
-        private readonly int[] _planetOptions = [15, 20, 25, 30];
+        private readonly int[] _planetOptions = [15, 20, 30, 40];
         private readonly bool[] _eventOptions = [true, false];
         private readonly Difficulty[] _difficultyOptions = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
+        private readonly MapSize[] _mapSizeOptions = [MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge];
         private const int LEFT_MARGIN = 120;
+        private const int MAP_SIZE_X = 820;                 // map size buttons share the row with the planet buttons
         private const int BUTTON_WIDTH = 150;
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
@@ -55,6 +57,15 @@ namespace BroadenHorizons.Screens
                     }
                 }
 
+                for (int i = 0; i < _mapSizeOptions.Length; i++)
+                {
+                    if (GetMapSizeButtonBounds(i).Contains(mouse.Position))
+                    {
+                        _pending.MapSize = _mapSizeOptions[i];
+                        return;
+                    }
+                }
+
                 for (int i = 0; i < _difficultyOptions.Length; i++)
                 {
                     var rect = GetDifficultyCardBounds(i);
@@ -87,6 +98,9 @@ namespace BroadenHorizons.Screens
                 _game.CurrentState = BH.GameState.MainMenu;
             }
         }
+
+        private static Rectangle GetMapSizeButtonBounds(int index) =>
+            new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
 
         private Rectangle GetDifficultyCardBounds(int index)
         {
@@ -129,6 +143,21 @@ namespace BroadenHorizons.Screens
                     _game._pixel,
                     rect,
                     label,
+                    selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
+                    _game._bitmapFont,
+                    selected
+                );
+            }
+
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, 130), Color.Black);
+            for (int i = 0; i < _mapSizeOptions.Length; i++)
+            {
+                bool selected = _pending.MapSize == _mapSizeOptions[i];
+                UIHelpers.DrawRoundedButton(
+                    _game._spriteBatch,
+                    _game._pixel,
+                    GetMapSizeButtonBounds(i),
+                    _mapSizeOptions[i].ToString(),
                     selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
                     _game._bitmapFont,
                     selected

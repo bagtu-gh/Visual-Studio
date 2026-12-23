@@ -9,6 +9,17 @@ namespace BroadenHorizons
     {
         public const int SCREEN_WIDTH = 1600;
         public const int SCREEN_HEIGHT = 900;
+
+
+        // Galaxy map dimensions for each size option (all 16:9, none smaller than the window)
+        public static readonly IReadOnlyDictionary<MapSize, (int Width, int Height)> MapDimensions =
+            new Dictionary<MapSize, (int Width, int Height)>
+            {
+                [MapSize.Small] = (1920, 1080),
+                [MapSize.Medium] = (2560, 1440),
+                [MapSize.Large] = (3200, 1800),
+                [MapSize.Huge] = (3840, 2160)
+            };
         public const int MIN_PLANET_DISTANCE = 150;
         public const int TERRAFORMER_TEMP_CHANGE = 1;
         public const int POPULATION_FOOD_CONSUMPTION = 75;
@@ -23,6 +34,8 @@ namespace BroadenHorizons
         // Free colonists needed for one specialist (+1 per turn of the chosen resource)
         public const int SPECIALIST_POP = 50;
         public const int SCROLL_SPEED = 20;
+        public const float GALAXY_MAX_ZOOM = 2f;              // closest zoom level on the galaxy map (1 = 100%)
+        public const float GALAXY_ZOOM_STEP = 1.15f;          // zoom factor per mouse wheel notch on the galaxy map
         public const int MIN_PLANET_DIMENS = 12;
         public const int MAX_PLANET_DIMENS = 36;
         public const int HEX_NEIGHBOR_COUNT = 6;
@@ -42,7 +55,7 @@ namespace BroadenHorizons
         public const float UNIT_OCCUPANT_ICON_SIZE = 32f;      // icon of a unit working an improvement
         public const int RECRUIT_MENU_X = 1225;
 
-        public const int NUM_STARS = 300;
+        public const int NUM_STARS = 1200;                    // on a Medium map plus its margins; scaled with the map area
         public const int TURNS_TO_EXPLORE1 = 2;
         public const int TURNS_TO_EXPLORE2 = 4;
         public const int TURNS_TO_EXPLORE3 = 5;

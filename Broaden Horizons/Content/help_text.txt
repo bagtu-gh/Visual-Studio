@@ -16,6 +16,7 @@ Controls
 - T: open the Tech Tree (Escape to go back)
 - L: view the turn log, newest turn first
 - Arrow keys or WASD: pan the galaxy map
+- Mouse wheel on the galaxy map: zoom in and out, up to seeing the whole map
 - Click a known planet to open it
 - On a planet: Tab shows or hides region numbers, Escape returns to the galaxy map
 - In the Tech Tree: A/D or Left/Right scroll the tree sideways
@@ -33,6 +34,7 @@ Main menu, saving and loading
 
 New game settings
 - Choose 15, 20, 25, or 30 planets; the default is 20.
+- Choose a map size: Small, Medium (default), Large, or Huge. On larger maps planets are further apart, so trips take longer and cost more Energy.
 - Choose an initial resource preset:
   * Scarce: 6 Food, 2 Materials, 0 Science, 4 Energy
   * Standard: 8 Food, 4 Materials, 2 Science, 6 Energy

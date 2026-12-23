@@ -7,6 +7,14 @@ namespace BroadenHorizons
         Hard
     }
 
+    public enum MapSize
+    {
+        Small,
+        Medium,
+        Large,
+        Huge
+    }
+
     public readonly record struct DifficultyProfile(
         int InitialFood,
         int InitialMaterials,
@@ -26,6 +34,12 @@ namespace BroadenHorizons
         public int NumberOfPlanets { get; set; } = DefaultNumberOfPlanets;
         public bool EventsEnabled { get; set; } = true;
         public Difficulty Difficulty { get; set; } = Difficulty.Normal;
+
+        public MapSize MapSize { get; set; } = MapSize.Medium;
+
+        // Galaxy map size in world units, independent of the window size
+        public int MapWidth => Constants.MapDimensions[MapSize].Width;
+        public int MapHeight => Constants.MapDimensions[MapSize].Height;
 
         private DifficultyProfile StartingProfile => Constants.DifficultyProfiles[Difficulty];
 
