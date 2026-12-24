@@ -2,27 +2,29 @@ BROADEN HORIZONS - PLAYER GUIDE
 ===============================
 
 Quick start
-- Open your home planet: explore with the Explorer, then populate new regions as population allows.
-- Pick a technology in the Tech Tree (T) as soon as you can; research only advances while one is selected.
-- Recruit a Builder, build improvements and staff them with matching workers.
+- Click your home planet: explore with the Explorer, then populate new regions as population allows.
+- Pick a technology in the Tech Tree (T) right away. Research Colonization Basics first: it unlocks Explorers, Builders and Probes.
+- Recruit a Builder, build improvements and put matching workers in them.
 - Send a Probe to discover other planets, research Colonization Technology and settle your first colony.
+- Keep a food surplus: without it the population does not grow, and running out of food costs lives.
 - Press E to end the turn; read the turn summary, it tells you what finished and what happened.
 
-Controls
-- H: open this guide from the galaxy map
-- E: end the turn (asks for confirmation; it warns you if research actions are available)
-- P: open the planet list (P, Enter or Escape to close it)
-- I: open the ship list (I or Escape to close it)
-- T: open the Tech Tree (Escape to go back)
-- L: view the turn log, newest turn first
-- Arrow keys or WASD: pan the galaxy map
-- Mouse wheel on the galaxy map: zoom in and out, up to seeing the whole map
+Controls (galaxy map)
+- H: open this guide      E: end the turn (asks for confirmation; it warns you if research actions are available)
+- P: planet list      I: ship list      T: Tech Tree      L: turn log, newest turn first
+- Arrow keys or WASD: pan the map
+- Mouse wheel: zoom, from the whole map up to 200%
 - Click a known planet to open it
-- On a planet: Tab shows or hides region numbers, Escape returns to the galaxy map
-- In the Tech Tree: A/D or Left/Right scroll the tree sideways
-- Mouse wheel or Up/Down: scroll dialogs, lists and this guide
-- Dialogs: Y or Enter confirm, N or Escape cancel; in selection lists press the letter shown or click an option
-- Escape: close a dialog, or open the main menu from the galaxy map
+- Escape: open the main menu
+- The buttons in the top bar do the same as the keys
+
+Controls (other screens)
+- Planet list: click an explored or owned planet to open it; P or Escape closes the list
+- Ship list: I or Escape closes it
+- Planet: click the icon of a unit or ship to give it orders; Tab shows or hides region numbers; Escape returns to the galaxy map
+- Tech Tree: A/D or Left/Right scroll the tree sideways; Escape goes back
+- Mouse wheel: scrolls the lists, the menus on the planet screen, dialogs and this guide (Up/Down also work, except in the planet menus)
+- Dialogs: Y or Enter confirm, N or Escape cancel, Enter or Escape close a notice; in selection lists press the letter shown or click an option
 - Hover the numbers in the top bar to see where each resource comes from (per planet on the map, per source on a planet)
 - Hover a region on the planet screen, or a technology in the Tech Tree, for details
 
@@ -33,41 +35,40 @@ Main menu, saving and loading
 - Saves and the turn log are stored in your user data folder (on Windows: %LOCALAPPDATA%\BroadenHorizons).
 
 New game settings
-- Choose 15, 20, 25, or 30 planets; the default is 20.
-- Choose a map size: Small, Medium (default), Large, or Huge. On larger maps planets are further apart, so trips take longer and cost more Energy.
-- Choose an initial resource preset:
-  * Scarce: 6 Food, 2 Materials, 0 Science, 4 Energy
-  * Standard: 8 Food, 4 Materials, 2 Science, 6 Energy
-  * Abundant: 12 Food, 10 Materials, 6 Science, 15 Energy
+- Number of planets: 15, 20 (default), 25 or 30.
+- Map size: Small, Medium (default), Large or Huge. On larger maps planets are further apart, so trips take longer and cost more Energy.
+- Difficulty (default Normal) sets what your home planet starts with:
+  * Easy:   12 Food, 10 Materials, 6 Science, 15 Energy, 90 population, 2 Probes
+  * Normal:  8 Food,  4 Materials, 2 Science,  6 Energy, 75 population, 1 Probe
+  * Hard:    6 Food,  2 Materials, 0 Science,  4 Energy, 65 population, no Probes
 - Events are enabled by default and can be turned off.
 - These options only take effect when you press Start Game; leaving the screen with Escape changes nothing.
 
 Starting world
-- Your home planet is owned, temperate, and has 22 to 36 regions.
-- It begins with a populated City in its central region and 70 population.
-- One idle Explorer and two docked Probes are provided.
+- Your home planet is owned, temperate, and has 22 to 36 regions around a populated City in the centre.
+- You start with one idle Explorer, plus the Probes given by the difficulty.
 - Other planets have 12 to 36 regions and begin unexplored.
-- Planet locations are generated at least 150 map units apart.
 
 The turn
-- Ending the turn applies, in this order: production and population change, research, finished orders and ship arrivals, random events, shortages,
-  and a check that populated regions still have enough population.
+- Ending the turn applies, in this order: production and population growth, research, finished orders and ship arrivals, random events,
+  shortages, and a check that there are still enough people for everything that is staffed.
 - A summary dialog lists what happened. The turn log (L) keeps the earlier ones.
 - Only one unit or ship can be recruited per planet per turn.
 
 Resources and production
-- Food is consumed by population and units, and is used to recruit units and provision colony ships.
-- Materials are used for recruitment, improvements, and ship construction; units and ships also consume Materials for maintenance.
+- Food is eaten by population and units, and is used to recruit units and supply colony ships.
+- Materials are used for recruitment, improvements and ship construction; units and most ships also need them for upkeep.
 - Science is shared by the whole empire (see Research).
-- Energy is spent on ship missions. Almost nothing produces it by default: build power improvements and research energy technologies.
+- Energy is spent on ship missions and by some improvements. Build power improvements and research energy technologies.
 - Food, Materials and Energy are stored on the planet that produced them; Freighters move them between planets.
-- Population consumes 1 Food per 75 people each turn, rounded up. Unit maintenance is additional.
-- A unit that is working an improvement pays no maintenance; idle, moving or building units do.
-- Base habitat output is per turn. A region produces only after it is explored and populated.
-- An improvement adds its output once its region is populated; a worker staffing it adds that unit's bonus on top. Technology habitat bonuses and
-  region bonuses add to the region too.
-- Shortages: if a planet's Food stock goes below zero, it loses 1 population for every 10 Food missing. If its Energy stock goes below zero, it
-  loses 1 Material for every 10 Energy missing.
+- Population eats 1 Food per 75 people each turn, rounded up.
+- Every unit costs 1 Food and 1 Materials per turn, whatever it is doing, including while it is being recruited.
+- A region produces only after it is explored and populated. An improvement adds its output while its region is populated, and a worker in it
+  adds that unit's bonus. Technology and region bonuses add to the region too.
+- Specialists: the Specialists button on an owned planet assigns 50 free colonists to produce +1 Food, Materials, Science or Energy per turn.
+  You can dismiss them at any time.
+- Food shortage: if a planet's Food would drop below zero, it loses 5 population for each Food missing, and its Food stays at 0.
+- Energy shortage: if a planet's Energy is below zero, it loses 1 Materials for every 10 Energy missing (rounded up).
 
 Habitat base output (population needed to populate in brackets)
 - City: 3 Food, 3 Materials, 1 Science, 1 Energy (50)
@@ -82,22 +83,26 @@ Habitat base output (population needed to populate in brackets)
 - Arctic: 1 Food, 1 Materials, 2 Science (25)
 
 Population and temperature
-- Population grows each turn: about 4% on a temperate planet, scaled by the temperature range and by your net Food per turn (a surplus speeds growth
-  up, a deficit slows it down).
-- Temperature ranges and their growth factor: Frigid (-50 to -21) x0.3, Cold (-20 to 15) x0.6, Temperate (16 to 40) x1.0, Hot (41 to 65) x0.7,
-  Scorching (66 to 100) x0.4.
-- Click a region on the planet screen (with no unit selected) to populate it or to stop populating it. Populating needs enough unassigned
-  population; unassigned population is what is left after the regions already populated.
-- Recruiting units and launching colony ships also spends population.
-- If population falls below what the populated regions need, the highest-numbered regions stop being populated automatically.
+- Population grows only with a Food surplus: about 2 people per surplus Food each turn, scaled by temperature, never more than 10% of the
+  current population.
+- Each planet has a population limit: 100 for the City plus 45 for each explored region, scaled by temperature. At the limit it stops growing.
+- Temperature        Growth   Limit
+  * Frigid (-50 to -21)     x0.3     x0.6
+  * Cold (-20 to 15)        x0.6     x0.8
+  * Temperate (16 to 40)    x1.0     x1.0
+  * Hot (41 to 65)          x0.7     x0.8
+  * Scorching (66 to 100)   x0.4     x0.6
+- Click a region on the planet screen (with no unit selected) to populate it or to stop. Populating needs enough free colonists: those not
+  already in regions or working as specialists. Stopping a region sends its worker out, idle.
+- Recruiting units and launching colony ships spends population for good.
+- If population falls below what is staffed, specialists are lost first, then the highest-numbered populated regions.
 
 Exploration
 - Move an Explorer into an adjacent unexplored region to survey it.
 - Surveying takes 2 turns for regions 1-6, 4 turns for regions 7-18, and 5 turns for regions 19-36. Moving between explored regions takes 1 turn.
-- A newly discovered region is populated automatically when enough unassigned population is available; otherwise, populate it from the planet screen
-  later.
-- Region bonuses are revealed by exploration and apply only to compatible habitats. Larger planets have more of them (up to 6); your home planet has
-  at least 2.
+- A newly discovered region is populated automatically if there are enough free colonists; otherwise, populate it later.
+- Region bonuses are revealed by exploration and apply only to compatible habitats. Larger planets can have more of them (up to 6); your home
+  planet has at least 2.
   * Mineral Vein: +1 Materials (Mountains, Valley)
   * Fertile Soil: +1 Food (Prairie, Valley, Forest)
   * Crystal Deposits: +1 Science (Mountains, Desert)
@@ -109,36 +114,35 @@ Exploration
   * Gold Vein: +3 Materials (Mountains, Desert), rare
   * Quantum Crystals: +3 Science (Arctic, Ruins), rare
 
-Units (select one in the Available Units/Ships list, then click a highlighted region)
-- Explorer: surveys regions; one starts on your home planet. 12 Food, 2 Materials, 25 population; upkeep 1 Food.
-- Builder: constructs improvements on compatible habitats; needs Construction Techniques. 20 Food, 5 Materials, 50 population; upkeep 2 Food, 1
-  Materials; 3 turns to recruit.
-- Farmer: adds 2 Food when working an improvement; needs Farming Techniques. 15 Food, 2 Materials, 50 population; upkeep 3 Food.
-- Miner: adds 2 Materials when working an improvement; needs Industrial Mining. 18 Food, 3 Materials, 50 population; upkeep 2 Food, 1 Materials.
-- Scientist: adds 2 Science when working an improvement; needs Research Methods. 15 Food, 50 population; upkeep 2 Food.
-- Harvester: adds 2 Materials when working an improvement; needs Farming Techniques. 12 Food, 2 Materials, 50 population; upkeep 3 Food.
-- Fisherman: adds 2 Food when working an improvement; needs Aquaculture Development. 12 Food, 50 population; upkeep 3 Food.
-- Recruitments take 2 turns (3 for Builders). The Recruitable Units/Ships menu lists what you have unlocked, with its cost.
-- Orders: a unit that is moving, surveying or building is busy until the order finishes. A worker sent to a finished improvement that has no worker
-  starts working it.
+Units (click a unit's icon in the Available Units/Ships list, then click a highlighted region)
+- All units cost 1 Food and 1 Materials per turn. Recruiting takes 2 turns (3 for Builders). New units appear in the City region.
+- Explorer: surveys regions. 12 Food, 2 Materials, 25 population. Needs Colonization Basics to recruit.
+- Builder: builds improvements. 20 Food, 5 Materials, 50 population. Needs Colonization Basics.
+- Provider: +4 Food in an improvement. 15 Food, 2 Materials, 50 population. Needs Farming Techniques.
+- Prospector: +4 Materials in an improvement. 18 Food, 3 Materials, 50 population. Needs Industrial Mining.
+- Scientist: +3 Science in an improvement. 15 Food, 50 population. Needs Research Methods.
+- Engineer: +3 Energy in an improvement. 18 Food, 3 Materials, 50 population. Needs Renewable Energy.
+- Units move one region at a time, and only Explorers can enter unexplored ones. A unit that is moving, surveying or building is busy.
+- To build: select a Builder and click the region it is standing on.
+- To work an improvement: move the right worker to its region, then select it and click that region again. The region must be populated.
 
-Improvements (a Builder starts them on an eligible region; each one is staffed by the unit shown)
-- Urban Development (City, Scientist): +1 Materials, +1 Science, +1 Energy. 30 Materials, 3 turns.
-- Woodcutter Camp (Forest, Harvester): +2 Materials, -1 Food. 30 Materials, 3 turns. Needs Construction Techniques.
-- Hunting Camp (Forest, Harvester): +3 Food, -1 Materials. 30 Materials, 3 turns. Needs Construction Techniques.
-- Aquaculture Farm (Ocean, Fisherman): +3 Food. 35 Materials, 3 turns. Needs Aquaculture Development.
-- Mines (Mountains, Miner): +2 Materials, -1 Energy. 30 Materials, 3 turns. Needs Industrial Mining.
-- Crop Intensification (Prairie, Farmer): +2 Food. 35 Materials, 3 turns. Needs Farming Techniques.
-- Irrigation Systems (Valley, Farmer): +2 Food. 30 Materials, 3 turns. Needs Construction Techniques.
+Improvements (each one is worked by the unit shown)
+- Urban Development (City, Scientist): +1 Materials, +1 Science, +1 Energy. 30 Materials, 3 turns. Needs Construction Techniques.
+- Woodcutter Camp (Forest, Prospector): +2 Materials, -1 Food. 30 Materials, 3 turns. Needs Industrial Mining.
+- Hunting Camp (Forest, Provider): +3 Food, -1 Materials. 30 Materials, 3 turns. Needs Farming Techniques.
+- Aquaculture Farm (Ocean, Provider): +3 Food. 35 Materials, 3 turns. Needs Aquaculture Development.
+- Mines (Mountains, Prospector): +2 Materials, -1 Energy. 30 Materials, 3 turns. Needs Industrial Mining.
+- Crop Intensification (Prairie, Provider): +2 Food. 35 Materials, 3 turns. Needs Soil Chemistry.
+- Irrigation Systems (Valley, Provider): +2 Food. 30 Materials, 3 turns. Needs Farming Techniques.
 - Science Research Stations (Desert, Scientist): +2 Science, -1 Energy. 30 Materials, 3 turns. Needs Research Methods.
 - Historical Research (Ruins, Scientist): +3 Science, -1 Energy. 40 Materials, 3 turns. Needs Research Methods.
-- Geothermal Mining (Volcano, Miner): +3 Materials, -2 Energy. 40 Materials, 3 turns. Needs Advanced Mining.
+- Geothermal Mining (Volcano, Prospector): +3 Materials, -2 Energy. 40 Materials, 3 turns. Needs Advanced Mining.
 - Cryo-Science Research Lab (Arctic, Scientist): +3 Science, -2 Energy. 40 Materials, 3 turns. Needs Polar Research.
-- Wind Farm (Mountains, Scientist): +3 Energy. 40 Materials, 4 turns. Needs Renewable Energy.
-- Hydroelectric Dam (Valley, Scientist): +1 Food, +2 Energy. 40 Materials, 4 turns. Needs Renewable Energy.
-- Solar Power Plant (Desert, Scientist): +4 Energy. 50 Materials, 4 turns. Needs Renewable Energy.
-- Geothermal Power Plant (Volcano, Scientist): +5 Energy. 60 Materials, 5 turns. Needs Geothermal Energy.
-- Scientists add +2 Science in any improvement they staff, including power plants. Mines and research buildings cost Energy: build power first.
+- Wind Farm (Mountains, Engineer): +3 Energy. 40 Materials, 4 turns. Needs Renewable Energy.
+- Hydroelectric Dam (Valley, Engineer): +1 Food, +2 Energy. 40 Materials, 4 turns. Needs Renewable Energy.
+- Solar Power Plant (Desert, Engineer): +4 Energy. 50 Materials, 4 turns. Needs Renewable Energy.
+- Geothermal Power Plant (Volcano, Engineer): +5 Energy. 60 Materials, 5 turns. Needs Geothermal Energy.
+- Mines and research buildings cost Energy: build power first.
 
 Research
 - Select an available technology in the Tech Tree to begin research. Only one technology is researched at a time.
@@ -148,29 +152,24 @@ Research
   reserve, and you need at least that much to start.
 - The reserve receives half of the science you produce while a technology is in progress (rounded up), and all of it when none is, so a stocked
   reserve lets you start the next technology right away.
-- Research progress is retained if you switch to another technology. Switching to a technology you have not started yet also costs its Initial
-  Science Cost; going back to one with progress is free.
+- Progress is kept if you switch to another technology. The Initial Science Cost is paid only once: resuming a started technology is free.
 - Technologies have prerequisites; the tree has 29 technologies in 6 columns, and every connection goes to the next column.
 - Completed research unlocks units, improvements, ships, or habitat bonuses (+1 to +3 output on every populated region of the listed habitat).
 - Hover a technology to see its cost, Initial Science Cost, progress, prerequisites and what it unlocks.
 
 Ships and colonization
-- Ships are built on owned planets and are recruited like units (one unit or ship per planet per turn). The Materials cost is paid when construction
-  starts.
-- Probe: 30 Materials, 3 turns, speed 150, 1 Energy per turn, no upkeep, needs Colonization Basics. A probe flies one way to an unexplored planet,
-  reveals it on arrival and is lost; the launch menu shows the travel time and the Energy cost for each target.
-- Colony Ship: 200 Materials, 5 turns, speed 100, 6 Energy per turn, needs Colonization Technology.
-- Freighter: 125 Materials, 4 turns, speed 125, 3 Energy per turn, needs Freight Logistics. Freighters carry up to 50 total Food and Materials
-  combined between owned planets.
-- Terraformer: 250 Materials, 6 turns, speed 80, 6 Energy per turn, needs Terraformation.
-- Ships cost Materials upkeep every turn once built (Colony Ship 4, Freighter 8, Terraformer 6); probes have none.
-- Colony ships can settle an explored, unowned planet that no other colony ship is already heading to. Launching requires 75 unassigned population,
-  12 Food, 8 Materials, and enough Energy for the trip.
-- A colonized planet becomes owned and starts with a populated City, 75 population, 12 Food, 8 Materials and 5 Energy. If another colony ship
-  reaches a planet that is already yours, it reinforces it instead.
-- A new colony has no explored regions yet: recruit an Explorer there and grow it step by step.
-- Terraformers travel to explored or owned planets and, while they stay there, move the temperature by 1 degree per turn toward the Temperate range
-  (16 to 40).
+- Ships are built on owned planets and are recruited like units (one unit or ship per planet per turn). The Materials are paid when
+  construction starts. Click a docked ship's icon to choose a destination; the list shows the travel time and Energy cost.
+- Probe: 30 Materials, 3 turns, speed 150, 1 Energy per turn, no upkeep, needs Colonization Basics. It flies one way to an unexplored
+  planet, reveals it on arrival and is lost.
+- Colony Ship: 200 Materials, 5 turns, speed 100, 6 Energy per turn, upkeep 4 Materials, needs Colonization Technology.
+- Freighter: 125 Materials, 4 turns, speed 125, 3 Energy per turn, upkeep 8 Materials, needs Freight Logistics. It carries up to 50 Food and
+  Materials combined between your planets (Up/Down choose, Left/Right change the amount, Enter confirms).
+- Terraformer: 250 Materials, 6 turns, speed 80, 6 Energy per turn, upkeep 6 Materials, needs Terraformation.
+- Colony ships can settle an explored, unowned planet that no other colony ship is heading to. Launching requires 75 free colonists,
+  12 Food, 8 Materials and enough Energy for the trip.
+- A new colony has a populated City, 75 population, 12 Food, 8 Materials and 5 Energy, and no explored regions: recruit an Explorer there.
+- Terraformers travel to explored or owned planets and, while docked there, move the temperature 1 degree per turn toward 16-40.
 
 Turn events
 - When enabled, an event has a 10% chance to occur at the end of a turn if a valid target exists. The summary always states exactly how much
@@ -179,10 +178,10 @@ Turn events
   * Solar Flare: the planet loses 20% of its Energy (only planets with more than 10 Energy).
   * Good Harvest: +5% Food (only planets with more than 20 Food).
   * Technological Breakthrough: +5% Materials.
-  * Baby Boom: +10% population.
-- When they apply, Meteors and flares are twice as likely as the other events.
+  * Baby Boom: +10% population (never above the planet's limit).
+- Meteors and flares are twice as likely as each of the other events.
 
 Remember
 - Use the planet screen to explore, populate regions, recruit units, build improvements, and manage ships.
-- Keep Energy positive and Food stocked; shortages hurt quickly.
+- Keep Energy positive and Food in surplus; shortages hurt quickly.
 - The help window is scrollable. Press Escape to close it.
