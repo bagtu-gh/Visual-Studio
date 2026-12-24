@@ -235,10 +235,8 @@ namespace BroadenHorizons
 
             summary.Add(
                 $"Your builder has finished {improvement.Name} at {planetName},\n" +
-                $"it will produce {improvement.FoodProd} food, " +
-                $"{improvement.MatProd} materials, " +
-                $"{improvement.SciProd} science,\n" +
-                $"a {improvement.AllowedUnit} can occupy the building to increase production."
+                $"it will produce {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}.\n" +
+                $"{improvement.AllowedUnit} can occupy the building to increase production."
             );
         }
 
@@ -316,12 +314,12 @@ namespace BroadenHorizons
             if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned)
                 >= habitat.PopNeeded)
             {
-                summary.Add($"A new habitat {habitat.Name} has been discovered at {planetName},\nit will yield {habitat.FoodProd} food, {habitat.MatProd} materials, and {habitat.SciProd} science.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
+                summary.Add($"A new habitat {habitat.Name} has been discovered at {planetName},\nit will yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
                 planet.HabitatPopulated[targetRegion] = true;
             }
             else
             {
-                summary.Add($"A new habitat {habitat.Name} has been discovered at {planetName},\nit would yield {habitat.FoodProd} food, {habitat.MatProd} materials, and {habitat.SciProd} science\nif populated with {habitat.PopNeeded} colonists that are not currently available.\nYour explorer is now free to explore more!");
+                summary.Add($"A new habitat {habitat.Name} has been discovered at {planetName},\nit would yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}\nif populated with {habitat.PopNeeded} colonists that are not currently available.\nYour explorer is now free to explore more!");
             }
 
             int regionBonusIndex =

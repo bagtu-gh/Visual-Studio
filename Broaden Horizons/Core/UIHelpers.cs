@@ -216,6 +216,24 @@ namespace BroadenHorizons
             spriteBatch.DrawLine(pixel, absPoints[5], absPoints[0], lineColor, thickness);
         }
 
+        /// <summary>
+        /// Draws a vertical scroll bar in <paramref name="track"/>. Nothing is drawn when the content fits in the viewport.
+        /// </summary>
+        /// <param name="viewportHeight">Visible height of the scrolled area.</param>
+        /// <param name="contentHeight">Total height of the content.</param>
+        /// <param name="scroll">Current scroll offset, from 0 to contentHeight - viewportHeight.</param>
+        public static void DrawScrollBar(SpriteBatch sb, Texture2D pixel, Rectangle track, float viewportHeight, float contentHeight, float scroll)
+        {
+            if (contentHeight <= viewportHeight) return;
+
+            float thumbHeight = Math.Min(track.Height, Math.Max(Constants.SCROLLBAR_MIN_THUMB, track.Height * viewportHeight / contentHeight));
+            float progress = MathHelper.Clamp(scroll / (contentHeight - viewportHeight), 0f, 1f);
+            float thumbY = track.Y + (track.Height - thumbHeight) * progress;
+
+            sb.Draw(pixel, track, Color.White * 0.15f);
+            sb.Draw(pixel, new Rectangle(track.X, (int)thumbY, track.Width, (int)thumbHeight), Color.White * 0.6f);
+        }
+
         public static void DrawTooltip(SpriteBatch sb, string text, Vector2 pos, BitmapFont font, Texture2D pixel)
         {
             if (string.IsNullOrEmpty(text)) return;

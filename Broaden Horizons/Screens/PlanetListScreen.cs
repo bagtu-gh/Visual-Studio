@@ -58,14 +58,12 @@ namespace BroadenHorizons.Screens
             // Clicking on a planet row goes to that planet's screen (only if explored/owned)
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
-                float titleSizeY = _game._bitmapFontBig.MeasureString("A").Height;
-                float summarySizeY = _game._bitmapFont.MeasureString("A").Height;
-                float rowY = Constants.TOP_BAR_HEIGHT + SPACING + titleSizeY + SPACING + summarySizeY + SPACING + HeaderHeight - _scrollOffset.Y;
+                float rowY = RowsTop - _scrollOffset.Y;
                 float startX = 50f;
                 float totalRowWidth = colWidths.Sum();
 
                 // Rows scrolled under the header/outside the table must not be clickable
-                float tableTop = rowY + _scrollOffset.Y;
+                float tableTop = RowsTop;
                 float tableBottom = Constants.SCREEN_HEIGHT - 35;
 
                 for (int i = 0; i < _game.Planets.Length; i++)
@@ -104,13 +102,13 @@ namespace BroadenHorizons.Screens
             _scrollOffset.Y = MathHelper.Clamp(_scrollOffset.Y, 0, GetMaxScroll());
         }
 
-        private float GetMaxScroll()
-        {
-            float totalContentHeight = HeaderHeight + (_game.Planets.Length * RowHeight);
-            float visibleHeight = Constants.SCREEN_HEIGHT - (Constants.TOP_BAR_HEIGHT + SPACING + 75 + HeaderHeight) - 35; // matches top layout + bottom margin
+        // Screen Y of the first row, below the title, summary and table header
+        private float RowsTop => Constants.TOP_BAR_HEIGHT + SPACING + _game._bitmapFontBig.MeasureString("A").Height + SPACING
+            + _game._bitmapFont.MeasureString("A").Height + SPACING + HeaderHeight;
 
-            return Math.Max(0, totalContentHeight - visibleHeight);
-        }
+        private float ViewportHeight => Constants.SCREEN_HEIGHT - RowsTop - 35; // bottom margin
+
+        private float GetMaxScroll() => Math.Max(0, _game.Planets.Length * RowHeight - ViewportHeight);
 
         public void Draw(GameTime gameTime)
         {
@@ -142,8 +140,8 @@ namespace BroadenHorizons.Screens
             DrawTableHeader(startX, headerY);
 
             // === Scissor Area for scrolling content ===
-            float contentStartY = headerY + HeaderHeight;
-            float contentHeight = Constants.SCREEN_HEIGHT - contentStartY - 35;
+            float contentStartY = RowsTop;
+            float contentHeight = ViewportHeight;
 
             Rectangle scissorRect = new Rectangle(
                 (int)startX - 20,
@@ -160,7 +158,7 @@ namespace BroadenHorizons.Screens
             _game.GraphicsDevice.ScissorRectangle = scissorRect;
 
             // Draw Rows (clipped)
-            float rowY = headerY + HeaderHeight - _scrollOffset.Y;
+            float rowY = RowsTop - _scrollOffset.Y;
 
             for (int i = 0; i < _game.Planets.Length; i++)
             {
@@ -176,6 +174,11 @@ namespace BroadenHorizons.Screens
 
             // Restart normal drawing for footer
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+
+            // Scroll bar to the right of the table
+            var scrollTrack = new Rectangle((int)(startX + colWidths.Sum()) + UnderlinePadding + 8, (int)RowsTop,
+                Constants.SCROLLBAR_WIDTH, (int)ViewportHeight);
+            UIHelpers.DrawScrollBar(_game._spriteBatch, _game._pixel, scrollTrack, ViewportHeight, _game.Planets.Length * RowHeight, _scrollOffset.Y);
 
             // Tooltip goes last so it is drawn above everything (and outside the scissor area)
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);

@@ -72,6 +72,17 @@ namespace BroadenHorizons
             else return value.ToString();
         }
 
+        /// <summary>Lists only the resources that are not zero, e.g. "+2 Materials, -1 Energy".</summary>
+        public static string FormatYield(int food, int materials, int science, int energy)
+        {
+            var parts = new List<string>();
+            if (food != 0) parts.Add($"{GetSignedValue(food)} Food");
+            if (materials != 0) parts.Add($"{GetSignedValue(materials)} Materials");
+            if (science != 0) parts.Add($"{GetSignedValue(science)} Science");
+            if (energy != 0) parts.Add($"{GetSignedValue(energy)} Energy");
+            return parts.Count > 0 ? string.Join(", ", parts) : "nothing";
+        }
+
         public static int GetTurnsToExplore(int region)
         {
             if (region <= 6) return Constants.TURNS_TO_EXPLORE1;

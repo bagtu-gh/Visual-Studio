@@ -95,6 +95,10 @@ namespace BroadenHorizons
         public static readonly Color MenuSelectedColor = Color.DarkGreen;
         public static readonly Color MenuNonSelectedColor = Color.LightSeaGreen;
 
+        // Vertical scroll bars (shared by lists, side menus and dialogs)
+        public const int SCROLLBAR_WIDTH = 6;
+        public const int SCROLLBAR_MIN_THUMB = 24;
+
         public const float LIST_ROW_HEIGHT = 48f;
         public const float LIST_HEADER_HEIGHT = 48f;
 

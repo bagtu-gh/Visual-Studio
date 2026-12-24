@@ -32,7 +32,7 @@ namespace BroadenHorizons
         private const int TextTopMargin = 12;
         private const int ScrollSpeedKeyboard = 20;
         private const int ScrollSpeedWheelNotch = 30;
-        private const int ScrollbarWidth = 10;
+        private const int ScrollbarWidth = Constants.SCROLLBAR_WIDTH;
         private const int ScrollbarPadding = 2;
 
         // Colors (private, easy to change)
@@ -777,22 +777,9 @@ namespace BroadenHorizons
             }
 
             // Scrollbar
-            if (maxScroll > 0)
-            {
-                int scrollbarX = contentRect.Right - ScrollbarWidth - ScrollbarPadding;
-                int scrollbarY = contentRect.Y + ScrollbarPadding;
-                int scrollbarHeight = contentRect.Height - 2 * ScrollbarPadding;
-                Rectangle scrollbarTrack = new Rectangle(scrollbarX, scrollbarY, ScrollbarWidth, scrollbarHeight);
-                spriteBatch.Draw(pixel, scrollbarTrack, Color.DarkGray);
-
-                float contentHeight = maxScroll + contentRect.Height;
-                float thumbRatio = contentRect.Height / contentHeight;
-                int thumbHeight = Math.Max((int)(scrollbarHeight * thumbRatio), 10);
-                float thumbYRatio = scrollOffset / (float)maxScroll;
-                int thumbY = scrollbarY + (int)((scrollbarHeight - thumbHeight) * thumbYRatio);
-                Rectangle scrollbarThumb = new Rectangle(scrollbarX, thumbY, ScrollbarWidth, thumbHeight);
-                spriteBatch.Draw(pixel, scrollbarThumb, Color.White);
-            }
+            var scrollTrack = new Rectangle(contentRect.Right - ScrollbarWidth - ScrollbarPadding, contentRect.Y + ScrollbarPadding,
+                ScrollbarWidth, contentRect.Height - 2 * ScrollbarPadding);
+            UIHelpers.DrawScrollBar(spriteBatch, pixel, scrollTrack, contentRect.Height, maxScroll + contentRect.Height, scrollOffset);
 
             // Buttons and Cross
             Rectangle crossRect = new Rectangle(outerRect.Right - CrossSize - BorderPadding, outerRect.Top + BorderPadding, CrossSize, CrossSize);

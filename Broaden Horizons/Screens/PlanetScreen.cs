@@ -447,14 +447,8 @@ namespace BroadenHorizons.Screens
         // Thin scroll bar, only drawn when the content does not fit
         private void DrawMenuScrollBar(int x, int rows, float scroll)
         {
-            float contentHeight = rows * Constants.UNIT_MENU_ROW_HEIGHT;
-            float viewport = MenuViewportHeight;
-            if (contentHeight <= viewport) return;
-
-            _game._spriteBatch.Draw(_game._pixel, new Rectangle(x, Constants.UNIT_MENU_START_Y, 6, (int)viewport), Color.White * 0.15f);
-            float thumbHeight = Math.Max(24f, viewport * viewport / contentHeight);
-            float thumbY = Constants.UNIT_MENU_START_Y + (viewport - thumbHeight) * (scroll / (contentHeight - viewport));
-            _game._spriteBatch.Draw(_game._pixel, new Rectangle(x, (int)thumbY, 6, (int)thumbHeight), Color.White * 0.6f);
+            var track = new Rectangle(x, Constants.UNIT_MENU_START_Y, Constants.SCROLLBAR_WIDTH, (int)MenuViewportHeight);
+            UIHelpers.DrawScrollBar(_game._spriteBatch, _game._pixel, track, MenuViewportHeight, rows * Constants.UNIT_MENU_ROW_HEIGHT, scroll);
         }
     }
 }

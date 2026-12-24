@@ -57,12 +57,13 @@ namespace BroadenHorizons.Screens
             _scrollOffset.Y = MathHelper.Clamp(_scrollOffset.Y, 0, GetMaxScroll());
         }
 
-        private float GetMaxScroll()
-        {
-            var ships = _game._shipManager.Ships;
-            float totalContent = ships.Count * RowHeight + HeaderHeight + 150;
-            return Math.Max(0, totalContent - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT - 60));
-        }
+        // Screen Y of the first row, below the title, summary and table header
+        private float RowsTop => Constants.TOP_BAR_HEIGHT + SPACING + _game._bitmapFontBig.MeasureString("A").Height + SPACING
+            + _game._bitmapFont.MeasureString("A").Height + SPACING + HeaderHeight;
+
+        private float ViewportHeight => Constants.SCREEN_HEIGHT - RowsTop - 35; // bottom margin
+
+        private float GetMaxScroll() => Math.Max(0, _game._shipManager.Ships.Count * RowHeight - ViewportHeight);
 
         public void Draw(GameTime gameTime)
         {
@@ -96,8 +97,8 @@ namespace BroadenHorizons.Screens
             DrawTableHeader(startX, headerY);
 
             // === Scissor Area for scrolling rows ===
-            float contentStartY = headerY + HeaderHeight;
-            float contentHeight = Constants.SCREEN_HEIGHT - contentStartY - 35;
+            float contentStartY = RowsTop;
+            float contentHeight = ViewportHeight;
 
             Rectangle scissorRect = new Rectangle(
                 (int)startX - 20,
@@ -114,7 +115,7 @@ namespace BroadenHorizons.Screens
             _game.GraphicsDevice.ScissorRectangle = scissorRect;
 
             // Draw Rows (clipped)
-            float rowY = headerY + HeaderHeight - _scrollOffset.Y;
+            float rowY = RowsTop - _scrollOffset.Y;
 
             for (int i = 0; i < ships.Count; i++)
             {
@@ -132,6 +133,11 @@ namespace BroadenHorizons.Screens
 
             // Restart normal spritebatch for footer
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+
+            // Scroll bar to the right of the table
+            var scrollTrack = new Rectangle((int)(startX + colWidths.Sum()) + UnderlinePadding + 8, (int)RowsTop,
+                Constants.SCROLLBAR_WIDTH, (int)ViewportHeight);
+            UIHelpers.DrawScrollBar(_game._spriteBatch, _game._pixel, scrollTrack, ViewportHeight, ships.Count * RowHeight, _scrollOffset.Y);
 
             // Tooltip goes last so it is drawn above everything (and outside the scissor area)
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);

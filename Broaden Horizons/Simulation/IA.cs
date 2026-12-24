@@ -621,10 +621,8 @@ namespace BroadenHorizons
                         PlanetImprovement improvement = Game.World.PlanetImprovements[action.ImprovementIndex];
                         summary.Add(
                             $"Your builder has finished {improvement.Name} at {Game.World.Planets[action.PlanetCode].Name},\n" +
-                            $"it will produce {improvement.FoodProd} food, " +
-                            $"{improvement.MatProd} materials, " +
-                            $"{improvement.SciProd} science,\n" +
-                            $"a {improvement.AllowedUnit} can occupy the building to increase production."
+                            $"it will produce {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}.\n" +
+                            $"{improvement.AllowedUnit} can occupy the building to increase production."
                         );
                         break;
 
@@ -678,11 +676,11 @@ namespace BroadenHorizons
                     !ShouldReserveColonistsForColony(action.PlanetCode, habitat.PopNeeded))
                 {
                     planet.HabitatPopulated[region] = true;
-                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit will yield {habitat.FoodProd} food, {habitat.MatProd} materials, and {habitat.SciProd} science.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
+                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit will yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
                 }
                 else
                 {
-                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit would yield {habitat.FoodProd} food, {habitat.MatProd} materials, and {habitat.SciProd} science\nif populated with {habitat.PopNeeded} colonists that are not currently available.\nYour explorer is now free to explore more!");
+                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit would yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}\nif populated with {habitat.PopNeeded} colonists that are not currently available.\nYour explorer is now free to explore more!");
                 }
 
                 int regionBonusIndex = planet.RegionBonusRegions[region];

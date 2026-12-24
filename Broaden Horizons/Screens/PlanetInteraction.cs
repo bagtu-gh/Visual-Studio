@@ -236,7 +236,7 @@ namespace BroadenHorizons.Screens
                     return;
                 }
 
-                _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete\nand it will cost {improvement.MatCost} materials.\nUpon completion, it will yield {improvement.FoodProd} food, {improvement.MatProd} materials,\nand {improvement.SciProd} science", MessageType.Confirm, result =>
+                _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete\nand it will cost {improvement.MatCost} materials.\nUpon completion, it will yield {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}", MessageType.Confirm, result =>
                 {
                     if (result) StartBuilding(builder, region, improvementIndex, $"Started building {improvement.Name} on {habitatName}\nit will be available on turn {_game.State.Turn + improvement.TurnsToBuild}.");
                 });
@@ -263,9 +263,9 @@ namespace BroadenHorizons.Screens
                         return;
                     }
 
-                    _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete.", MessageType.Confirm, confirmResult =>
+                    _game._messageManager.Show($"Build {improvement.Name}? It will take {improvement.TurnsToBuild} turns to complete.\nUpon completion, it will yield {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}.", MessageType.Confirm, confirmResult =>
                     {
-                        if (confirmResult) StartBuilding(builder, region, improvementIndex, $"Started building {improvement.Name} on {habitatName},\nit will cost {improvement.MatCost} materials and take {improvement.TurnsToBuild} turns.\nUpon completion, it will yield {improvement.FoodProd} food, {improvement.MatProd} materials,\nand {improvement.SciProd} science");
+                        if (confirmResult) StartBuilding(builder, region, improvementIndex, $"Started building {improvement.Name} on {habitatName},\nit will cost {improvement.MatCost} materials and take {improvement.TurnsToBuild} turns.\nUpon completion, it will yield {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}");
                     }, "CONFIRMATION");
                     _game.requireMouseRelease = true;
                 });
@@ -285,13 +285,13 @@ namespace BroadenHorizons.Screens
             PlanetImprovement improvement = _game.PlanetImprovements[_game.Planets[_game.CurrentPlanet].Improvements[region]];
             UnitType unitType = GameData.UnitTypesByType[unit.Type];
 
-            _game._messageManager.Show($"Occupy {improvement.Name}?\nIt will provide extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science, {unitType.ExtraEnergyProd} energy.\nThe unit will keep consuming its maintenance.", MessageType.Confirm, result =>
+            _game._messageManager.Show($"Occupy {improvement.Name}?\nIt will provide extra {Functions.FormatYield(unitType.ExtraFoodProd, unitType.ExtraMatProd, unitType.ExtraSciProd, unitType.ExtraEnergyProd)}.\nThe unit will keep consuming its maintenance.", MessageType.Confirm, result =>
             {
                 if (result)
                 {
                     Actions.OccupyImprovement(unit, region);
                     _possibleDestinations.Clear();
-                    Info($"Occupied {improvement.Name} with {unitType.Name},\ngaining extra {unitType.ExtraFoodProd} food, {unitType.ExtraMatProd} materials, {unitType.ExtraSciProd} science, {unitType.ExtraEnergyProd} energy.\nThe unit will keep consuming its maintenance.");
+                    Info($"Occupied {improvement.Name} with {unitType.Name},\ngaining extra {Functions.FormatYield(unitType.ExtraFoodProd, unitType.ExtraMatProd, unitType.ExtraSciProd, unitType.ExtraEnergyProd)}.\nThe unit will keep consuming its maintenance.");
                 }
             }, "CONFIRMATION");
             _possibleDestinations.Clear();
