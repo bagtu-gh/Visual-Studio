@@ -555,7 +555,7 @@ namespace BroadenHorizons
 
         private void DrawCurrentScreen(GameTime gameTime)
         {
-            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
             if (CurrentState == GameState.PlanetScreen)
             {
                 _planetScreen.Draw(gameTime);

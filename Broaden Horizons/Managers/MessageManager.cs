@@ -806,7 +806,7 @@ namespace BroadenHorizons
 
             // Text with scissor
             spriteBatch.End();
-            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, UIHelpers.ScissorRasterizerState);
+            spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState, null, UIHelpers.ScissorRasterizerState);
             graphicsDevice.ScissorRectangle = contentRect;
 
             if (lines != null && lineSizes != null)

@@ -282,31 +282,16 @@ namespace BroadenHorizons
             int hab = Math.Abs(_planets[planetIndex].Habitat[regIndex]);
             var habitat = _habitatTypes[hab];
             tooltipLines.Add($"Region {regIndex}: {habitat.Name}");
-            tooltipLines.Add($"Base Production:");
-            tooltipLines.Add($" Food: {Functions.GetSignedValue(habitat.FoodProd)}");
-            tooltipLines.Add($" Materials: {Functions.GetSignedValue(habitat.MatProd)}");
-            tooltipLines.Add($" Science: {Functions.GetSignedValue(habitat.SciProd)}");
-            tooltipLines.Add($" Energy: {Functions.GetSignedValue(habitat.EnergyProd)}");
+            tooltipLines.Add($"Base: {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}");
 
-            // Tech bonuses that apply to habitats
-            foreach (var tech in _techs)
+            // Tech bonuses that apply to this habitat, added together
+            var bonuses = _techs.Where(tech => tech.IsResearched)
+                .SelectMany(tech => tech.BonusUnlocks)
+                .Where(bonus => bonus.Habitat == habitat.Type)
+                .ToList();
+            if (bonuses.Count > 0)
             {
-                if (!tech.IsResearched) continue;
-
-                foreach (var bonus in tech.BonusUnlocks)
-                {
-                    if (bonus.Habitat == habitat.Type)
-                    {
-                        if (bonus.FoodProd != 0)
-                            tooltipLines.Add($"  Tech Bonus Food: {Functions.GetSignedValue(bonus.FoodProd)}");
-                        if (bonus.MatProd != 0)
-                            tooltipLines.Add($"  Tech Bonus Materials: {Functions.GetSignedValue(bonus.MatProd)}");
-                        if (bonus.SciProd != 0)
-                            tooltipLines.Add($"  Tech Bonus Science: {Functions.GetSignedValue(bonus.SciProd)}");
-                        if (bonus.EnergyProd != 0)
-                            tooltipLines.Add($"  Tech Bonus Energy: {Functions.GetSignedValue(bonus.EnergyProd)}");
-                    }
-                }
+                tooltipLines.Add($"Tech bonus: {Functions.FormatYield(bonuses.Sum(b => b.FoodProd), bonuses.Sum(b => b.MatProd), bonuses.Sum(b => b.SciProd), bonuses.Sum(b => b.EnergyProd))}");
             }
 
             if (_planets[planetIndex].HabitatPopulated[regIndex])
@@ -322,8 +307,7 @@ namespace BroadenHorizons
             string regionBonusInfo = _regionBonusManager.GetRegionBonusTooltipInfo(_planets[planetIndex], regIndex);
             if (!string.IsNullOrEmpty(regionBonusInfo))
             {
-                var regionBonusLines = regionBonusInfo.Split('\n');
-                tooltipLines.AddRange(regionBonusLines);
+                tooltipLines.AddRange(regionBonusInfo.Split('\n'));
             }
 
             int imp = _planets[planetIndex].Improvements[regIndex];
@@ -331,10 +315,7 @@ namespace BroadenHorizons
             {
                 var improvement = _planetImprovements[imp];
                 tooltipLines.Add($"Improvement: {improvement.Name}");
-                tooltipLines.Add($"  Food: {Functions.GetSignedValue(improvement.FoodProd)}");
-                tooltipLines.Add($"  Materials: {Functions.GetSignedValue(improvement.MatProd)}");
-                tooltipLines.Add($"  Science: {Functions.GetSignedValue(improvement.SciProd)}");
-                tooltipLines.Add($"  Energy: {Functions.GetSignedValue(improvement.EnergyProd)}");
+                tooltipLines.Add($"  {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}");
                 int occupiedUnitId = _planets[planetIndex].OccupiedByUnit[regIndex];
                 if (occupiedUnitId >= 0)
                 {
@@ -343,11 +324,7 @@ namespace BroadenHorizons
                     {
                         UnitType unitType = _unitTypesByType[occupiedUnit.Type];
                         tooltipLines.Add($"Occupied by: {unitType.Name}");
-                        tooltipLines.Add($"Extra Production:");
-                        tooltipLines.Add($"  Food: {Functions.GetSignedValue(unitType.ExtraFoodProd)}");
-                        tooltipLines.Add($"  Materials: {Functions.GetSignedValue(unitType.ExtraMatProd)}");
-                        tooltipLines.Add($"  Science: {Functions.GetSignedValue(unitType.ExtraSciProd)}");
-                        tooltipLines.Add($"  Energy: {Functions.GetSignedValue(unitType.ExtraEnergyProd)}");
+                        tooltipLines.Add($"  {Functions.FormatYield(unitType.ExtraFoodProd, unitType.ExtraMatProd, unitType.ExtraSciProd, unitType.ExtraEnergyProd)}");
                     }
                 }
             }

@@ -152,7 +152,7 @@ namespace BroadenHorizons.Screens
 
             // End current batch and start clipped one
             _game._spriteBatch.End();
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp,
+            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState,
                 null, UIHelpers.ScissorRasterizerState);
 
             _game.GraphicsDevice.ScissorRectangle = scissorRect;
@@ -173,7 +173,7 @@ namespace BroadenHorizons.Screens
             _game._spriteBatch.End();
 
             // Restart normal drawing for footer
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
 
             // Scroll bar to the right of the table
             var scrollTrack = new Rectangle((int)(startX + colWidths.Sum()) + UnderlinePadding + 8, (int)RowsTop,

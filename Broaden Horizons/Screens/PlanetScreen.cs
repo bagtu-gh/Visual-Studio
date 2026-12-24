@@ -411,13 +411,13 @@ namespace BroadenHorizons.Screens
         {
             _game._spriteBatch.End();
             _game.GraphicsDevice.ScissorRectangle = new Rectangle(x, Constants.UNIT_MENU_START_Y, width, Constants.SCREEN_HEIGHT - Constants.UNIT_MENU_START_Y);
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, UIHelpers.ScissorRasterizerState);
+            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState, null, UIHelpers.ScissorRasterizerState);
         }
 
         private void EndMenuClip()
         {
             _game._spriteBatch.End();
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
         }
 
         // Icon on the left, one line of text vertically centred

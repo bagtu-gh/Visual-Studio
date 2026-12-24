@@ -9,6 +9,15 @@ namespace BroadenHorizons
 {
     public static class UIHelpers
     {
+        // Icons are drawn much smaller than their source images: shrinking blends between mipmap levels,
+        // while enlarging and 1:1 drawing (fonts) stay sharp.
+        public static readonly SamplerState IconSamplerState = new SamplerState
+        {
+            Filter = TextureFilter.MinLinearMagPointMipLinear,
+            AddressU = TextureAddressMode.Clamp,
+            AddressV = TextureAddressMode.Clamp
+        };
+
         private static readonly Dictionary<(int width, int height), Texture2D> roundedButtonTextureCache = new();
 
         // Created once instead of once per frame wherever a clipped (scissor) batch is needed.
@@ -243,9 +252,28 @@ namespace BroadenHorizons
             text = text.TrimEnd('\r', '\n', ' ');
             if (text.Length == 0) return;
 
-            Vector2 size = font.MeasureString(text);
-            Vector2 offset = new Vector2(10, 10);
-            Vector2 tooltipSize = size + new Vector2(20, 20);
+            // A tooltip taller than the screen is split into columns
+            const int padding = 10;
+            const int columnGap = 24;
+            int lineStep = font.LineHeight + font.LineSpacing;
+            int maxLines = (Constants.SCREEN_HEIGHT - 2 * padding) / lineStep;
+            string[] lines = text.Split('\n');
+
+            var columns = new List<(string Text, float Width)>();
+            var size = Vector2.Zero;
+            for (int first = 0; first < lines.Length; first += maxLines)
+            {
+                int count = Math.Min(maxLines, lines.Length - first);
+                string column = string.Join("\n", lines, first, count);
+                float width = font.MeasureString(column).Width;
+                columns.Add((column, width));
+                size.X += width + (first > 0 ? columnGap : 0);
+                // MeasureString ignores the line spacing that DrawString adds, so the height is computed here
+                size.Y = Math.Max(size.Y, count * lineStep);
+            }
+
+            Vector2 offset = new Vector2(padding, padding);
+            Vector2 tooltipSize = size + offset * 2;
 
             Vector2 drawPos = pos + offset;
             bool nearRight = pos.X > Constants.SCREEN_WIDTH - Constants.TOOLTIP_EDGE_THRESHOLD_RIGHT;
@@ -266,7 +294,12 @@ namespace BroadenHorizons
 
             Rectangle bg = new Rectangle((int)drawPos.X, (int)drawPos.Y, (int)tooltipSize.X, (int)tooltipSize.Y);
             sb.Draw(pixel, bg, new Color(0, 0, 0, 200));
-            sb.DrawString(font, text, drawPos + offset, Color.White);
+            Vector2 textPos = drawPos + offset;
+            foreach (var column in columns)
+            {
+                sb.DrawString(font, column.Text, textPos, Color.White);
+                textPos.X += column.Width + columnGap;
+            }
         }
     }
 }
