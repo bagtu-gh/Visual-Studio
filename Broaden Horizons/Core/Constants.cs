@@ -87,10 +87,19 @@ namespace BroadenHorizons
         public const int TECH_TREE_BOX_HEIGHT = 80;
         public const int TECH_TREE_HORIZ_MARGIN = 50;
         public const int TECH_TREE_XDISTANCE = 300;
-        public static readonly Color TECH_RESEARCHED = Color.Blue;
-        public static readonly Color TECH_IN_PROGRESS = Color.DarkGray;
-        public static readonly Color TECH_CAN_RESEARCH = Color.Green;
-        public static readonly Color TECH_NOT_RESEARCHABLE = Color.LightCoral;
+        public const int TECH_TREE_LEGEND_HEIGHT = 44;        // fixed bar at the bottom of the tech tree
+
+        // Tech tree colors: fill and border of each technology state
+        public static readonly Color TECH_BACKGROUND = new(13, 19, 36);
+        public static readonly Color TECH_LEGEND_BACKGROUND = new(30, 40, 66);
+        public static readonly (Color Fill, Color Border, Color Text) TECH_RESEARCHED = (new(24, 104, 92), new(88, 214, 188), Color.White);
+        public static readonly (Color Fill, Color Border, Color Text) TECH_IN_PROGRESS = (new(74, 58, 30), new(245, 184, 60), Color.White);
+        public static readonly (Color Fill, Color Border, Color Text) TECH_CAN_RESEARCH = (new(36, 88, 170), new(130, 196, 255), Color.White);
+        public static readonly (Color Fill, Color Border, Color Text) TECH_NEEDS_SCIENCE = (new(34, 43, 68), new(122, 146, 204), new(196, 206, 232));
+        public static readonly (Color Fill, Color Border, Color Text) TECH_LOCKED = (new(28, 35, 55), new(56, 67, 96), new(140, 152, 180));
+        public static readonly Color TECH_PROGRESS_FILL = new(166, 112, 24);
+        public static readonly Color TECH_LINE = new(58, 70, 100);
+        public static readonly Color TECH_LINE_RESEARCHED = new(72, 190, 166);
 
         public static readonly Color MenuSelectedColor = Color.DarkGreen;
         public static readonly Color MenuNonSelectedColor = Color.LightSeaGreen;

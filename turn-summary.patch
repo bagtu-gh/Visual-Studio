@@ -1,0 +1,385 @@
+diff --git a/Broaden Horizons/BH.cs b/Broaden Horizons/BH.cs
+index a3d774f..ec13a8a 100644
+--- a/Broaden Horizons/BH.cs	
++++ b/Broaden Horizons/BH.cs	
+@@ -143,6 +143,7 @@ namespace BroadenHorizons
+         }
+         internal List<Tech> Techs;
+         internal PlanetScreen _planetScreen;
++        internal TurnSummaryPanel _turnSummary;
+         internal GalaxyMapScreen _galaxyMapScreen;
+         internal MainMenuScreen _mainMenuScreen;
+         internal TechTreeScreen _techTreeScreen;
+@@ -172,7 +173,8 @@ namespace BroadenHorizons
+             _preferencesScreen = new PreferencesScreen(this);
+             _saveLoadScreen = new SaveLoadScreen(this);
+             _messageManager = new MessageManager(this);
+-            _endTurnManager = new EndTurnManager(() => Session);
++            _endTurnManager = new EndTurnManager(() => Session, (turn, messages) => _turnSummary.Show(turn, messages));
++            _turnSummary = new TurnSummaryPanel(this);
+             _eventManager = new EventManager(() => Session, Rand, GameData.GameEvents);
+         }
+ 
+@@ -491,6 +493,10 @@ namespace BroadenHorizons
+                 {
+                     _messageManager.Update(gameTime, keyboard, mouse, _bitmapFont, new Rectangle(0, 0, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT));
+                 }
++                else if (_turnSummary.IsActive)
++                {
++                    _turnSummary.Update(keyboard, mouse);
++                }
+                 else
+                 {
+                     if (CurrentState == GameState.PlanetScreen)
+@@ -588,6 +594,8 @@ namespace BroadenHorizons
+             {
+                 _saveLoadScreen.Draw(gameTime);
+             }
++            if (_turnSummary.IsActive)
++                _turnSummary.Draw();
+             _messageManager.Draw(_spriteBatch, _pixel, _bitmapFontMessages, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT, graphicsDevice: GraphicsDevice);
+             _spriteBatch.End();
+         }
+diff --git a/Broaden Horizons/Content/help_text.txt b/Broaden Horizons/Content/help_text.txt
+index 24f2baa..79a8a3a 100644
+--- a/Broaden Horizons/Content/help_text.txt	
++++ b/Broaden Horizons/Content/help_text.txt	
+@@ -52,7 +52,8 @@ Starting world
+ The turn
+ - Ending the turn applies, in this order: production and population growth, research, finished orders and ship arrivals, random events,
+   shortages, and a check that there are still enough people for everything that is staffed.
+-- A summary dialog lists what happened. The turn log (L) keeps the earlier ones.
++- The turn summary groups what happened by planet. Click a planet entry or a research entry to go there; Enter or Escape closes it.
++  The turn log (L) keeps the earlier ones.
+ - Only one unit or ship can be recruited per planet per turn.
+ 
+ Resources and production
+diff --git a/Broaden Horizons/Managers/EndTurnManager.cs b/Broaden Horizons/Managers/EndTurnManager.cs
+index f40878b..c17a47f 100644
+--- a/Broaden Horizons/Managers/EndTurnManager.cs	
++++ b/Broaden Horizons/Managers/EndTurnManager.cs	
+@@ -6,7 +6,7 @@ using System.Linq;
+ 
+ namespace BroadenHorizons
+ {
+-    public class EndTurnManager(Func<GameSession> sessionProvider)
++    public class EndTurnManager(Func<GameSession> sessionProvider, Action<int, IReadOnlyList<string>> showSummary)
+     {
+         private GameSession _session => sessionProvider();
+         private bool _techResearchedThisTurn;
+@@ -33,7 +33,7 @@ namespace BroadenHorizons
+ 
+             string summaryText = BuildSummaryText(summary);
+ 
+-            _session.Services.Messages.Show(summaryText, MessageType.Info, null, "END TURN SUMMARY");
++            showSummary(_session.State.Turn - 1, summary);
+ 
+             LogTurnToFile(summaryText);
+         }
+diff --git a/Broaden Horizons/Screens/TurnSummaryPanel.cs b/Broaden Horizons/Screens/TurnSummaryPanel.cs
+new file mode 100644
+index 0000000..b1415b1
+--- /dev/null
++++ b/Broaden Horizons/Screens/TurnSummaryPanel.cs	
+@@ -0,0 +1,301 @@
++using Microsoft.Xna.Framework;
++using Microsoft.Xna.Framework.Graphics;
++using Microsoft.Xna.Framework.Input;
++using MonoGame.Extended.BitmapFonts;
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Text.RegularExpressions;
++
++namespace BroadenHorizons.Screens
++{
++    /// <summary>End of turn summary: entries grouped by planet, colour coded, and clickable to go to the affected place.</summary>
++    public class TurnSummaryPanel
++    {
++        private const int Width = 860;
++        private const int MaxHeight = 700;
++        private const int TitleHeight = 56;
++        private const int FooterHeight = 34;
++        private const int Margin = 16;
++        private const int HeaderHeight = 34;
++        private const int IconSize = 36;
++        private const int RowPadding = 8;
++        private const int RowGap = 4;
++        private const int NoPlanet = -1;
++
++        private enum Kind { Warning, Research, Construction, Exploration, Unit, Ship, Event }
++
++        private sealed class Row
++        {
++            public string Text;        // already wrapped
++            public int Planet = NoPlanet;
++            public Kind Kind;
++            public bool IsHeader;
++            public int Y;              // position inside the scrolled content
++            public int Height;
++        }
++
++        private readonly BH _game;
++        private readonly List<Row> _rows = new();
++        private IReadOnlyList<string> _messages = [];
++        private string _title = "";
++        private bool _needsLayout;
++        private bool _requireMouseRelease;
++        private int _contentHeight;
++        private float _scroll;
++
++        public bool IsActive { get; private set; }
++
++        public TurnSummaryPanel(BH game)
++        {
++            _game = game;
++        }
++
++        public void Show(int turn, IReadOnlyList<string> messages)
++        {
++            _title = $"TURN {turn} SUMMARY";
++            _messages = messages.ToList();
++            _needsLayout = true;
++            _requireMouseRelease = true;
++            _scroll = 0f;
++            _game.tooltipText = "";
++            IsActive = true;
++        }
++
++        private int PanelHeight => Math.Min(MaxHeight, TitleHeight + FooterHeight + Math.Max(60, _contentHeight));
++
++        private Rectangle Panel => new((Constants.SCREEN_WIDTH - Width) / 2, (Constants.SCREEN_HEIGHT - PanelHeight) / 2, Width, PanelHeight);
++
++        private Rectangle View => new(Panel.X + Margin, Panel.Y + TitleHeight, Width - 2 * Margin, PanelHeight - TitleHeight - FooterHeight);
++
++        private Rectangle CloseButton => new(Panel.Right - 44, Panel.Y + 12, 32, 32);
++
++        private Rectangle RowBounds(Row row) =>
++            new(View.X, View.Y + row.Y - (int)_scroll, View.Width - Constants.SCROLLBAR_WIDTH - 6, row.Height);
++
++        public void Update(KeyboardState keyboard, MouseState mouse)
++        {
++            Layout();
++
++            float maxScroll = Math.Max(0, _contentHeight - View.Height);
++            _scroll -= (mouse.ScrollWheelValue - _game._prevMouse.ScrollWheelValue) / 3f;
++            if (keyboard.IsKeyDown(Keys.Down)) _scroll += 12f;
++            if (keyboard.IsKeyDown(Keys.Up)) _scroll -= 12f;
++            _scroll = MathHelper.Clamp(_scroll, 0f, maxScroll);
++
++            if ((keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape)) ||
++                (keyboard.IsKeyDown(Keys.Enter) && !_game.WasKeyDown(Keys.Enter)))
++            {
++                IsActive = false;
++                return;
++            }
++
++            // The click that confirmed the end of turn must not act on the panel
++            if (_requireMouseRelease)
++            {
++                _requireMouseRelease = mouse.LeftButton == ButtonState.Pressed;
++                return;
++            }
++
++            if (mouse.LeftButton != ButtonState.Pressed || _game._prevMouse.LeftButton != ButtonState.Released) return;
++
++            if (CloseButton.Contains(mouse.Position))
++            {
++                IsActive = false;
++                return;
++            }
++
++            if (!View.Contains(mouse.Position)) return;
++
++            Row clicked = _rows.FirstOrDefault(r => RowBounds(r).Contains(mouse.Position));
++            if (clicked != null && CanOpen(clicked))
++                Open(clicked);
++        }
++
++        private bool CanOpen(Row row) =>
++            row.Planet != NoPlanet
++                ? _game.Planets[row.Planet].Status is PlanetStatus.Owned or PlanetStatus.Explored
++                : row.Kind == Kind.Research;
++
++        private void Open(Row row)
++        {
++            IsActive = false;
++            _game.requireMouseRelease = true;
++            _game.PrevState = _game.CurrentState;
++
++            if (row.Planet != NoPlanet)
++            {
++                _game._planetScreen.ResetSelection();
++                _game.CurrentPlanet = row.Planet;
++                _game.CurrentState = BH.GameState.PlanetScreen;
++            }
++            else
++            {
++                _game.CurrentState = BH.GameState.TechTree;
++            }
++        }
++
++        // ---------- Building the rows ----------
++
++        private void Layout()
++        {
++            if (!_needsLayout) return;
++            _needsLayout = false;
++            _rows.Clear();
++
++            BitmapFont font = _game._bitmapFontMessages;
++            int textWidth = Width - 2 * Margin - Constants.SCROLLBAR_WIDTH - 6 - IconSize - 4 * RowPadding;
++            int lineStep = font.LineHeight + font.LineSpacing;
++
++            var entries = _messages.Select(message =>
++            {
++                string flat = Regex.Replace(message, @"\s*\n\s*", " ").Trim();
++                return new Row { Text = flat, Planet = FindPlanet(flat), Kind = Classify(flat) };
++            }).ToList();
++
++            if (entries.Count == 0)
++                entries.Add(new Row { Text = "No actions finished this turn.", Kind = Kind.Event });
++
++            // Empire-wide news first, then one group per planet (planets with warnings before the rest)
++            var groups = entries.GroupBy(e => e.Planet)
++                .OrderBy(g => g.Key != NoPlanet)
++                .ThenBy(g => g.All(e => e.Kind != Kind.Warning))
++                .ThenBy(g => g.Key);
++
++            int y = 0;
++            foreach (var group in groups)
++            {
++                string name = group.Key == NoPlanet ? "Empire" : _game.Planets[group.Key].Name;
++                _rows.Add(new Row { Text = name, Planet = group.Key, IsHeader = true, Y = y, Height = HeaderHeight });
++                y += HeaderHeight;
++
++                foreach (Row row in group.OrderBy(e => e.Kind))
++                {
++                    var lines = Wrap(row.Text, font, textWidth);
++                    row.Text = string.Join("\n", lines);
++                    row.Y = y;
++                    row.Height = Math.Max(IconSize, lines.Count * lineStep) + 2 * RowPadding;
++                    _rows.Add(row);
++                    y += row.Height + RowGap;
++                }
++
++                y += RowPadding;
++            }
++
++            _contentHeight = y;
++        }
++
++        private static List<string> Wrap(string text, BitmapFont font, int width)
++        {
++            var lines = new List<string>();
++            string line = "";
++            foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
++            {
++                string candidate = line.Length == 0 ? word : $"{line} {word}";
++                if (line.Length > 0 && font.MeasureString(candidate).Width > width)
++                {
++                    lines.Add(line);
++                    line = word;
++                }
++                else
++                {
++                    line = candidate;
++                }
++            }
++            lines.Add(line);
++            return lines;
++        }
++
++        // The messages are plain text, so the planet is recognised by its name (longest first: "Gamma Hydra" before "Gamma")
++        private int FindPlanet(string text)
++        {
++            return Enumerable.Range(0, _game.Planets.Length)
++                .Where(i => Regex.IsMatch(text, $@"(?<!\w){Regex.Escape(_game.Planets[i].Name)}(?!\w)"))
++                .OrderByDescending(i => _game.Planets[i].Name.Length)
++                .DefaultIfEmpty(NoPlanet)
++                .First();
++        }
++
++        // Keywords taken from the messages of EndTurnManager, TechManager, ShipManager and EventManager
++        private static Kind Classify(string text)
++        {
++            bool Has(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
++
++            if (text.StartsWith("Event:", StringComparison.Ordinal)) return Kind.Event;
++            if (Has("No research in progress")) return Kind.Research; // leads to the tech tree
++            if (Has("Warning!") || Has("shortage") || Has("discarded"))
++                return Kind.Warning;
++            if (Has("Technology researched")) return Kind.Research;
++            if (Has("has finished")) return Kind.Construction;
++            if (Has("discovered") || Has("explored")) return Kind.Exploration;
++            if (Has("unit of") || Has("has arrived at") || Has("is now idle")) return Kind.Unit;
++            return Kind.Ship;
++        }
++
++        // ---------- Drawing ----------
++
++        private static (Color Color, TextureId Icon) Style(Row row) => row.Kind switch
++        {
++            Kind.Warning => (new Color(230, 80, 70), row.Text.Contains("Energy") ? TextureId.Energy : TextureId.Food),
++            Kind.Research => (new Color(90, 160, 255), TextureId.Science),
++            Kind.Construction => (new Color(230, 150, 60), TextureId.Builder),
++            Kind.Exploration => (new Color(80, 200, 120), TextureId.Explorer),
++            Kind.Unit => (new Color(190, 200, 215), TextureId.Explorer),
++            Kind.Ship => (new Color(80, 210, 220), TextureId.Probe),
++            _ => (new Color(180, 130, 230), TextureId.Planet)
++        };
++
++        public void Draw()
++        {
++            Layout();
++
++            SpriteBatch sb = _game._spriteBatch;
++            BitmapFont font = _game._bitmapFontMessages;
++            Texture2D pixel = _game._pixel;
++            Rectangle panel = Panel, view = View;
++            Point mouse = _game.mousePos.ToPoint();
++
++            sb.Draw(pixel, new Rectangle(0, 0, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT), Color.Black * 0.5f);
++            sb.Draw(pixel, new Rectangle(panel.X - 2, panel.Y - 2, panel.Width + 4, panel.Height + 4), new Color(70, 140, 220));
++            sb.Draw(pixel, panel, new Color(12, 20, 38));
++
++            sb.DrawString(font, _title, new Vector2(panel.X + Margin, panel.Y + 18), Color.White);
++            UIHelpers.DrawRoundedButton(sb, pixel, CloseButton, "X", Color.Firebrick, font, CloseButton.Contains(mouse));
++            sb.DrawString(font, "Click a planet or a research entry to go there. Enter or Esc closes.",
++                new Vector2(panel.X + Margin, panel.Bottom - 28), Color.Gray);
++
++            sb.End();
++            _game.GraphicsDevice.ScissorRectangle = view;
++            sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState, null, UIHelpers.ScissorRasterizerState);
++
++            foreach (Row row in _rows)
++            {
++                Rectangle r = RowBounds(row);
++                if (r.Bottom < view.Y || r.Y > view.Bottom) continue;
++
++                bool hover = view.Contains(mouse) && r.Contains(mouse) && CanOpen(row);
++                if (row.IsHeader)
++                {
++                    sb.DrawString(font, row.Text.ToUpper(), new Vector2(r.X, r.Y + 8), hover ? Color.White : Color.Gold);
++                    sb.Draw(pixel, new Rectangle(r.X, r.Bottom - 3, r.Width, 1), Color.Gold * 0.4f);
++                    continue;
++                }
++
++                var (color, iconId) = Style(row);
++                sb.Draw(pixel, r, color * (hover ? 0.3f : 0.12f));
++                sb.Draw(pixel, new Rectangle(r.X, r.Y, 5, r.Height), color);
++
++                if (_game.Textures.TryGetValue(iconId, out Texture2D icon))
++                    sb.Draw(icon, new Rectangle(r.X + 2 * RowPadding, r.Y + (r.Height - IconSize) / 2, IconSize, IconSize), Color.White);
++
++                sb.DrawString(font, row.Text, new Vector2(r.X + IconSize + 3 * RowPadding, r.Y + RowPadding), Color.White);
++            }
++
++            var track = new Rectangle(view.Right - Constants.SCROLLBAR_WIDTH, view.Y, Constants.SCROLLBAR_WIDTH, view.Height);
++            UIHelpers.DrawScrollBar(sb, pixel, track, view.Height, _contentHeight, _scroll);
++
++            sb.End();
++            sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
++        }
++    }
++}

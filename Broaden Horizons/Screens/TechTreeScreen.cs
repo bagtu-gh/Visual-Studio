@@ -1,3 +1,4 @@
+using MonoGame.Extended.BitmapFonts;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
@@ -80,54 +81,112 @@ namespace BroadenHorizons.Screens
             }
         }
 
-        public void Draw(GameTime gameTime)
+        private void DrawConnections()
         {
-            _game.GraphicsDevice.Clear(Color.Ivory);
-
-            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
-
-            for (int i = 0; i < _game.Techs.Count; i++)
+            // Two passes, so the lit connections stay on top of the dim ones
+            foreach (bool researched in new[] { false, true })
             {
-                Tech t = _game.Techs[i];
-                foreach (int pr in t.Prerequisites)
+                foreach (Tech t in _game.Techs)
                 {
-                    Vector2 from = _game.Techs[pr].UiPosition + TechScrollOffset;
-                    Vector2 to = t.UiPosition + TechScrollOffset;
-                    _game._spriteBatch.DrawLine(_game._pixel, from + new Vector2(Constants.TECH_TREE_BOX_WIDTH, Constants.TECH_TREE_BOX_HEIGHT / 2), to + new Vector2(0, Constants.TECH_TREE_BOX_HEIGHT / 2), Color.Gray);
-                }
-            }
-
-            for (int i = 0; i < _game.Techs.Count; i++)
-            {
-                Tech t = _game.Techs[i];
-                Vector2 pos = t.UiPosition + TechScrollOffset;
-                Color color;
-                if (t.IsResearched) color = Constants.TECH_RESEARCHED;
-                else if (t.IsInProgress) color = Constants.TECH_IN_PROGRESS;
-                else if (t.CanResearchTech(_game.Techs, _game._techManager.GlobalScience)) color = Constants.TECH_CAN_RESEARCH;
-                else color = Constants.TECH_NOT_RESEARCHABLE;
-                Rectangle box = new Rectangle((int)pos.X, (int)pos.Y, Constants.TECH_TREE_BOX_WIDTH, Constants.TECH_TREE_BOX_HEIGHT);
-                UIHelpers.DrawRoundedButton(
-                    _game._spriteBatch,
-                    _game._pixel,
-                    box,
-                    t.Name.Replace(" ", "\n"),
-                    color,
-                    _game._bitmapFont
-                );
-
-                if (t.IsInProgress && !t.IsResearched)
-                {
-                    float progressRatio = MathHelper.Clamp((float)t.ResearchProgress / Math.Max(t.Cost, 1), 0f, 1f);
-                    int fillWidth = (int)((box.Width - 4) * progressRatio);
-                    if (fillWidth > 0)
+                    foreach (int pr in t.Prerequisites)
                     {
-                        Rectangle progressRect = new Rectangle(box.X + 2, box.Y + 2, fillWidth, box.Height - 4);
-                        Color progressColor = Color.Lerp(Constants.TECH_IN_PROGRESS, Constants.TECH_RESEARCHED, progressRatio) * 0.75f;
-                        _game._spriteBatch.Draw(_game._pixel, progressRect, progressColor);
+                        if (_game.Techs[pr].IsResearched != researched) continue;
+
+                        Vector2 from = _game.Techs[pr].UiPosition + TechScrollOffset + new Vector2(Constants.TECH_TREE_BOX_WIDTH, Constants.TECH_TREE_BOX_HEIGHT / 2);
+                        Vector2 to = t.UiPosition + TechScrollOffset + new Vector2(0, Constants.TECH_TREE_BOX_HEIGHT / 2);
+                        _game._spriteBatch.DrawLine(_game._pixel, from, to,
+                            researched ? Constants.TECH_LINE_RESEARCHED : Constants.TECH_LINE, researched ? 3 : 2);
                     }
                 }
             }
+        }
+
+        private (Color Fill, Color Border, Color Text) GetStyle(Tech t)
+        {
+            if (t.IsResearched) return Constants.TECH_RESEARCHED;
+            if (t.IsInProgress) return Constants.TECH_IN_PROGRESS;
+            if (t.CanResearchTech(_game.Techs, _game._techManager.GlobalScience)) return Constants.TECH_CAN_RESEARCH;
+
+            // Prerequisites met: the only thing missing is the initial science
+            return t.Prerequisites.All(p => _game.Techs[p].IsResearched) ? Constants.TECH_NEEDS_SCIENCE : Constants.TECH_LOCKED;
+        }
+
+        private void DrawTech(Tech t)
+        {
+            Vector2 pos = t.UiPosition + TechScrollOffset;
+            Rectangle box = new Rectangle((int)pos.X, (int)pos.Y, Constants.TECH_TREE_BOX_WIDTH, Constants.TECH_TREE_BOX_HEIGHT);
+            var style = GetStyle(t);
+
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, box, "", style.Fill, _game._bitmapFont, outlineColor: style.Border);
+
+            if (t.IsInProgress && !t.IsResearched)
+            {
+                float progressRatio = MathHelper.Clamp((float)t.ResearchProgress / Math.Max(t.Cost, 1), 0f, 1f);
+                int fillWidth = (int)((box.Width - 6) * progressRatio);
+                if (fillWidth > 0)
+                    _game._spriteBatch.Draw(_game._pixel, new Rectangle(box.X + 3, box.Y + 3, fillWidth, box.Height - 6), Constants.TECH_PROGRESS_FILL);
+            }
+
+            // The name goes over the progress fill, one word per line, each line centred
+            string[] words = t.Name.Split(' ');
+            float lineHeight = _game._bitmapFont.LineHeight;
+            float y = box.Y + (box.Height - words.Length * lineHeight) / 2f;
+            foreach (string word in words)
+            {
+                float x = box.X + (box.Width - _game._bitmapFont.MeasureString(word).Width) / 2f;
+                _game._spriteBatch.DrawString(_game._bitmapFont, word, new Vector2((int)x, (int)y), style.Text);
+                y += lineHeight;
+            }
+        }
+
+        private void DrawLegend()
+        {
+            const int swatch = 24;
+            const int textGap = 8;
+            const int itemGap = 48;
+
+            (string Label, (Color Fill, Color Border, Color Text) Style)[] items =
+            [
+                ("Researched", Constants.TECH_RESEARCHED),
+                ("In progress", (Constants.TECH_PROGRESS_FILL, Constants.TECH_IN_PROGRESS.Border, Color.White)),
+                ("Available", Constants.TECH_CAN_RESEARCH),
+                ("Needs science", Constants.TECH_NEEDS_SCIENCE),
+                ("Locked", Constants.TECH_LOCKED)
+            ];
+
+            int top = Constants.SCREEN_HEIGHT - Constants.TECH_TREE_LEGEND_HEIGHT;
+            _game._spriteBatch.Draw(_game._pixel, new Rectangle(0, top, Constants.SCREEN_WIDTH, Constants.TECH_TREE_LEGEND_HEIGHT), Constants.TECH_LEGEND_BACKGROUND);
+
+            float totalWidth = items.Sum(item => swatch + textGap + _game._bitmapFont.MeasureString(item.Label).Width) + itemGap * (items.Length - 1);
+            float x = (Constants.SCREEN_WIDTH - totalWidth) / 2f;
+            int swatchY = top + (Constants.TECH_TREE_LEGEND_HEIGHT - swatch) / 2;
+            float textY = top + (Constants.TECH_TREE_LEGEND_HEIGHT - _game._bitmapFont.LineHeight) / 2f;
+
+            foreach (var (label, style) in items)
+            {
+                UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, new Rectangle((int)x, swatchY, swatch, swatch), "",
+                    style.Fill, _game._bitmapFont, outlineColor: style.Border);
+                x += swatch + textGap;
+                _game._spriteBatch.DrawString(_game._bitmapFont, label, new Vector2((int)x, (int)textY), Color.White);
+                x += _game._bitmapFont.MeasureString(label).Width + itemGap;
+            }
+        }
+
+        public void Draw(GameTime gameTime)
+        {
+            _game.GraphicsDevice.Clear(Constants.TECH_BACKGROUND);
+
+            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
+
+            DrawConnections();
+
+            for (int i = 0; i < _game.Techs.Count; i++)
+            {
+                DrawTech(_game.Techs[i]);
+            }
+
+            // Drawn after the tree and independent of the horizontal scroll, so it never moves
+            DrawLegend();
 
             if (hoveredTech >= 0)
             {

@@ -226,6 +226,12 @@ namespace BroadenHorizons
                 Textures[textureId] = _regionBonusManager.CreateRegionBonusCircleTexture(textureId, GraphicsDevice);
             }
 
+            // Planet improvement icons: each file is named after its TextureId
+            for (TextureId id = TextureId.UrbanDevelopment; id <= TextureId.GeothermalPlant; id++)
+            {
+                Textures[id] = Content.Load<Texture2D>($"images/{id}");
+            }
+
             // Load ship textures
             Textures.Add(TextureId.Probe, Content.Load<Texture2D>("images/Probe")); // Explorer ship
             Textures.Add(TextureId.ColonyShip, Content.Load<Texture2D>("images/ColonyShip")); // Colony ship

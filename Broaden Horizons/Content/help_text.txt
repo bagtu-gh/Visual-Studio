@@ -25,6 +25,7 @@ Controls (other screens)
 - Tech Tree: A/D or Left/Right scroll the tree sideways; Escape goes back
 - Mouse wheel: scrolls the lists, the menus on the planet screen, dialogs and this guide (Up/Down also work, except in the planet menus)
 - Dialogs: Y or Enter confirm, N or Escape cancel, Enter or Escape close a notice; in selection lists press the letter shown or click an option
+- Turn summary: click a planet or a research entry to go there; the mouse wheel or Up/Down scroll it; Enter, Escape or X close it
 - Hover the numbers in the top bar to see where each resource comes from (per planet on the map, per source on a planet)
 - Hover a region on the planet screen, or a technology in the Tech Tree, for details
 
@@ -52,7 +53,8 @@ Starting world
 The turn
 - Ending the turn applies, in this order: production and population growth, research, finished orders and ship arrivals, random events,
   shortages, and a check that there are still enough people for everything that is staffed.
-- A summary dialog lists what happened. The turn log (L) keeps the earlier ones.
+- The turn summary groups what happened by planet. Click a planet entry or a research entry to go there; Enter or Escape closes it.
+  The turn log (L) keeps the earlier ones.
 - Only one unit or ship can be recruited per planet per turn.
 
 Resources and production
@@ -172,13 +174,13 @@ Ships and colonization
 - Terraformers travel to explored or owned planets and, while docked there, move the temperature 1 degree per turn toward 16-40.
 
 Turn events
-- When enabled, an event has a 10% chance to occur at the end of a turn if a valid target exists. The summary always states exactly how much
-  changed.
-  * Meteor Strike: the planet loses 5% of its population (at least 1) but salvages 15 Materials.
-  * Solar Flare: the planet loses 20% of its Energy (only planets with more than 10 Energy).
-  * Good Harvest: +5% Food (only planets with more than 20 Food).
-  * Technological Breakthrough: +5% Materials.
-  * Baby Boom: +10% population (never above the planet's limit).
+- When enabled, an event can happen at the end of a turn: 10% chance with one planet, +2% for each further planet, up to 30%.
+  At least 3 turns pass between events, and there are no negative events during the first 10 turns. The summary states how much changed.
+  * Meteor Strike (negative): loses 3 + 5% of the population (never more than half) and salvages 1 Materials for every 2 lost.
+  * Solar Flare (negative): loses 5 + 10% of the planet's Energy (only planets with more than 10 Energy).
+  * Good Harvest: +5 Food and 10% of the stored Food (only planets with more than 20 Food).
+  * Technological Breakthrough: +5 Materials and 10% of the stored Materials.
+  * Baby Boom: +5 population and 10% of the current one (never above the planet's limit).
 - Meteors and flares are twice as likely as each of the other events.
 
 Remember

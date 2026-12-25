@@ -43,7 +43,23 @@ namespace BroadenHorizons
         Probe = 61,
         ColonyShip = 62,
         Freighter = 63,
-        Terraformer = 64
+        Terraformer = 64,
+        // Planet improvements
+        UrbanDevelopment = 70,
+        WoodcutterCamp = 71,
+        HuntingCamp = 72,
+        AquacultureFarm = 73,
+        Mines = 74,
+        CropIntensification = 75,
+        IrrigationSystems = 76,
+        ScienceStation = 77,
+        HistoricalResearch = 78,
+        GeothermalMining = 79,
+        CryoLab = 80,
+        WindFarm = 81,
+        HydroelectricDam = 82,
+        SolarPlant = 83,
+        GeothermalPlant = 84
     }
 
     public sealed class TextureIdJsonConverter : JsonConverter<TextureId>

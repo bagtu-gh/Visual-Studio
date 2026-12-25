@@ -99,10 +99,10 @@ namespace BroadenHorizons
         }
 
         public static void DrawRoundedButton(SpriteBatch spriteBatch, Texture2D pixel, Rectangle rect, string text,
-            Color baseColor, BitmapFont font, bool isHighlighted = false, Color? textColor = null)
+            Color baseColor, BitmapFont font, bool isHighlighted = false, Color? textColor = null, Color? outlineColor = null)
         {
             Color fillColor = isHighlighted ? Color.Lerp(baseColor, Color.White, 0.25f) : baseColor;
-            Color borderColor = isHighlighted ? Color.White : Color.Lerp(baseColor, Color.Black, 0.3f);
+            Color borderColor = isHighlighted ? Color.White : outlineColor ?? Color.Lerp(baseColor, Color.Black, 0.3f);
 
             // Draw rounded border using cached texture, then inset fill to create the border effect.
             Texture2D roundedTex = GetOrCreateRoundedButtonTexture(spriteBatch.GraphicsDevice, rect.Width, rect.Height);
