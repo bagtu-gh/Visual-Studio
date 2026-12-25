@@ -243,6 +243,44 @@ namespace BroadenHorizons
             sb.Draw(pixel, new Rectangle(track.X, (int)thumbY, track.Width, (int)thumbHeight), Color.White * 0.6f);
         }
 
+        private static Texture2D hexFrameTexture;
+
+        /// <summary>Draws the border of a pointy-top hexagon of the given width, centred on <paramref name="center"/>.</summary>
+        public static void DrawHexFrame(SpriteBatch spriteBatch, Vector2 center, float width)
+        {
+            // Created once at twice the size and scaled down, which gives smooth edges
+            const int resolution = 2;
+            hexFrameTexture ??= CreateHexFrameTexture(spriteBatch.GraphicsDevice,
+                (int)Math.Ceiling(width * resolution), Constants.HEX_BORDER_WIDTH * resolution, Constants.HEX_BORDER_COLOR);
+
+            spriteBatch.Draw(hexFrameTexture, center, null, Color.White, 0f,
+                new Vector2(hexFrameTexture.Width / 2f, hexFrameTexture.Height / 2f), width / hexFrameTexture.Width, SpriteEffects.None, 0f);
+        }
+
+        private static Texture2D CreateHexFrameTexture(GraphicsDevice graphics, int width, int thickness, Color color)
+        {
+            float apothem = width / 2f; // distance from the centre to the left and right sides
+            int height = (int)Math.Ceiling(width * 2 / Math.Sqrt(3));
+            var data = new Color[width * height];
+            float sin60 = (float)(Math.Sqrt(3) / 2);
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    float dx = Math.Abs(x + 0.5f - width / 2f);
+                    float dy = Math.Abs(y + 0.5f - height / 2f);
+                    float depth = apothem - Math.Max(dx, dx / 2 + dy * sin60); // distance inside the outline
+                    float alpha = MathHelper.Clamp(depth + 0.5f, 0f, 1f) * MathHelper.Clamp(thickness - depth + 0.5f, 0f, 1f);
+                    data[x + y * width] = color * alpha;
+                }
+            }
+
+            var texture = new Texture2D(graphics, width, height);
+            texture.SetData(data);
+            return texture;
+        }
+
         public static void DrawTooltip(SpriteBatch sb, string text, Vector2 pos, BitmapFont font, Texture2D pixel)
         {
             if (string.IsNullOrEmpty(text)) return;

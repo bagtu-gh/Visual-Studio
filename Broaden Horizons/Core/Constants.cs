@@ -43,6 +43,11 @@ namespace BroadenHorizons
         public const float PLANET_GALAXY_SCALE = 75f;
         public const int HEX_SIZE = 115;
 
+        // Region tiles are drawn slightly smaller than their cell, which leaves a gap between neighbours
+        public const float HEX_TILE_SCALE = 0.97f;
+        public const int HEX_BORDER_WIDTH = 3;
+        public static readonly Color HEX_BORDER_COLOR = new(14, 18, 32);
+
         // Layout inside a region hexagon: icon sizes, and vertical offsets from its centre.
         // Top: region bonus. Middle: improvement and its worker. Lower: other units. Bottom: region number.
         public const int HEX_BONUS_SIZE = 30;
@@ -51,10 +56,10 @@ namespace BroadenHorizons
         public const int HEX_MAIN_Y = 0;
         public const int HEX_MAIN_SPACING = 42;               // between their centres
         public const int HEX_LOWER_SIZE = 24;                 // units below an improvement
-        public const int HEX_LOWER_Y = 30;
+        public const int HEX_LOWER_Y = 29;
         public const int HEX_LONE_UNIT_SIZE = 44;             // one or two units in a region without improvement
         public const int HEX_CROWDED_UNIT_SIZE = 30;          // three or more units in a region without improvement
-        public const int HEX_NUMBER_Y = 50;
+        public const int HEX_NUMBER_Y = 49;
         public const float HEX_TEXT_SCALE = 0.8f;             // region number and "+N" counter
         public const int HEX_DIGIT_CENTRE = 16;               // from the top of a text line to the middle of the digits in font.fnt
 

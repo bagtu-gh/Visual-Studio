@@ -237,36 +237,29 @@ namespace BroadenHorizons.Screens
                     int hab = _game.Planets[_game.CurrentPlanet].Habitat[i];
                     Vector2 center = new(_game.RegionDatas[i].XC, _game.RegionDatas[i].YC);
 
-                    Color lineColor = Color.White;
-
-                    if (i == _interaction.SelectedRegion)
-                    {
-                        lineColor = new Color(255, 215, 0); // bright gold
-                        UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, center, Constants.HEX_SIZE / 2f + 4f, new Color(255, 215, 0, 220));
-                    }
-                    else if (_interaction.PossibleDestinations.Contains(i))
-                    {
-                        lineColor = Color.Red;
-                    }
-
-                    UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, center, Constants.HEX_SIZE / 2f, lineColor);
-                    //_spriteBatch.DrawString(_font, HabitatTypes[hab].Name, center, Color.White);
+                    float tileWidth = Constants.HEX_SIZE * Constants.HEX_TILE_SCALE;
 
                     if (hab >= 0)
                     {
                         Texture2D texture = _game.Textures[_game.HabitatTypes[Math.Abs(hab)].TextureId];
                         Color textureColor = _game.Planets[_game.CurrentPlanet].HabitatPopulated[i] ? Color.White : Color.Gray;
-                        float textureScale = (float)Math.Round(Constants.HEX_SIZE / (decimal)texture.Width, 3);
-                        _game._spriteBatch.Draw(texture, new Vector2(center.X - Constants.HEX_SIZE / 2, center.Y - Constants.HEX_SIZE / 2 * 1.1547f), null, textureColor, 0f, Vector2.Zero, textureScale, SpriteEffects.None, 0f);
+                        _game._spriteBatch.Draw(texture, center, null, textureColor, 0f, new Vector2(texture.Width / 2f, texture.Height / 2f),
+                            tileWidth / texture.Width, SpriteEffects.None, 0f);
+                        // The frame goes over the picture, so every habitat has the same border
+                        UIHelpers.DrawHexFrame(_game._spriteBatch, center, tileWidth);
 
                         _game._regionBonusManager.DrawRegionBonus(_game.Planets[_game.CurrentPlanet], i, center, _game._spriteBatch, _game.Textures);
                     }
                     else
                     {
+                        UIHelpers.DrawHexFrame(_game._spriteBatch, center, tileWidth);
                         _game._spriteBatch.Draw(_game.Textures[TextureId.Unexplored], new Vector2(center.X - _game.Textures[TextureId.Unexplored].Width * 0.04f, center.Y - _game.Textures[TextureId.Unexplored].Height * 0.04f), null, Color.White, 0f, Vector2.Zero, Constants.UNEXPLORED_SCALE, SpriteEffects.None, 0f);
                     }
                 }
             }
+
+            // Highlights go over the habitat pictures, which fill their hexagons completely
+            DrawRegionHighlights(_game.Planets[_game.CurrentPlanet]);
 
             // Draw available units
             List<Unit> unitsOnPlanet = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet);
@@ -352,6 +345,24 @@ namespace BroadenHorizons.Screens
         }
 
         // ---------- Region contents ----------
+
+        private void DrawRegionHighlights(Planet planet)
+        {
+            foreach (int region in _interaction.PossibleDestinations)
+            {
+                if (region != _interaction.SelectedRegion)
+                    UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(region), Constants.HEX_SIZE / 2f, Color.Red);
+            }
+
+            int selected = _interaction.SelectedRegion;
+            if (selected < 0 || (selected > 0 && planet.Habitat[selected] == Constants.NON_EXISTING_HABTITAT)) return;
+
+            Color gold = new(255, 215, 0);
+            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected), Constants.HEX_SIZE / 2f + 4f, gold);
+            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected), Constants.HEX_SIZE / 2f, gold);
+        }
+
+        private Vector2 RegionCenter(int region) => new(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
 
         // Every element has its own slot in the hexagon (see the HEX_* constants), so they never overlap
         private void DrawRegionContents(Planet planet, int region, List<Unit> unitsOnPlanet)
