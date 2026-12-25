@@ -259,47 +259,15 @@ namespace BroadenHorizons.Screens
                         float textureScale = (float)Math.Round(Constants.HEX_SIZE / (decimal)texture.Width, 3);
                         _game._spriteBatch.Draw(texture, new Vector2(center.X - Constants.HEX_SIZE / 2, center.Y - Constants.HEX_SIZE / 2 * 1.1547f), null, textureColor, 0f, Vector2.Zero, textureScale, SpriteEffects.None, 0f);
 
-                        int imp = _game.Planets[_game.CurrentPlanet].Improvements[i];
-                        if (imp >= 0)
-                        {
-                            PlanetImprovement improvement = _game.PlanetImprovements[imp];
-                            Texture2D textureImp = _game.Textures[improvement.TextureId];
-                            float improvementIconSize = Constants.HEX_SIZE * 0.32f;
-                            float improvementScale = Math.Min(improvementIconSize / textureImp.Width, improvementIconSize / textureImp.Height);
-                            Vector2 improvementPosition = new Vector2(
-                                center.X - textureImp.Width * improvementScale / 2f + Constants.HEX_SIZE * 0.12f,
-                                center.Y - textureImp.Height * improvementScale / 2f + Constants.HEX_SIZE * 0.02f);
-                            _game._spriteBatch.Draw(textureImp, improvementPosition, null, Color.White * 0.8f, 0f, Vector2.Zero, improvementScale, SpriteEffects.None, 0f);
-                        }
-
                         _game._regionBonusManager.DrawRegionBonus(_game.Planets[_game.CurrentPlanet], i, center, _game._spriteBatch, _game.Textures);
                     }
                     else
                     {
                         _game._spriteBatch.Draw(_game.Textures[TextureId.Unexplored], new Vector2(center.X - _game.Textures[TextureId.Unexplored].Width * 0.04f, center.Y - _game.Textures[TextureId.Unexplored].Height * 0.04f), null, Color.White, 0f, Vector2.Zero, Constants.UNEXPLORED_SCALE, SpriteEffects.None, 0f);
                     }
-                    if (showRegionNumber)
-                    {
-                        Color txtRegColor;
-                        if (i == _interaction.SelectedRegion)
-                        {
-                            txtRegColor = Color.Gold;
-                        }
-                        else if (hab >= 0)
-                            if (_game.Planets[_game.CurrentPlanet].HabitatPopulated[i])
-                            {
-                                txtRegColor = Color.Yellow;
-                            }
-                            else
-                            {
-                                txtRegColor = Color.Red;
-                            }
-                        else
-                            txtRegColor = Color.DarkGray;
-                        _game._spriteBatch.DrawString(_game._bitmapFont, i.ToString(), new Vector2(center.X - Constants.HEX_SIZE / 3, center.Y + Constants.HEX_SIZE / 10), txtRegColor);
-                    }
                 }
             }
+
             // Draw available units
             List<Unit> unitsOnPlanet = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet);
             int totalUnits = unitsOnPlanet.Count;
@@ -307,32 +275,12 @@ namespace BroadenHorizons.Screens
             int totalShips = shipsOnPlanet.Count;
             _game._spriteBatch.DrawString(_game._bitmapFont, $"Available Units/Ships", new Vector2(Constants.UNIT_MENU_X, Constants.TOP_BAR_HEIGHT + Constants.UNIT_MENU_PADDING), Color.White);
 
-            // Unit icons on the region grid. They are not part of the scrolling menu, so they are never clipped.
-            for (int i = 0; i < totalUnits; i++)
+            // Contents of each region, drawn after all the hexagons so no border crosses an icon
+            Planet shownPlanet = _game.Planets[_game.CurrentPlanet];
+            for (int i = 0; i <= Constants.MAX_PLANET_DIMENS; i++)
             {
-                Unit unit = unitsOnPlanet[i];
-                int region = unit.Region;
-                if (region >= _game.RegionDatas.Length) continue;
-
-                Vector2 regCenter = new Vector2(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
-                UnitType unitType = GameData.UnitTypesByType[unit.Type];
-                Texture2D unitTexture = _game.Textures[unitType.TextureId];
-                // A unit working the improvement gets a small full-colour icon at the bottom of the hexagon,
-                // so it cannot be confused with a unit that is just standing in the region
-                if (unit.Status == UnitStatus.InImprovement)
-                {
-                    float scale = Constants.UNIT_OCCUPANT_ICON_SIZE / unitTexture.Height;
-                    Vector2 position = new Vector2(
-                        regCenter.X - unitTexture.Width * scale / 2f,
-                        regCenter.Y + Constants.HEX_SIZE * 0.22f);
-                    _game._spriteBatch.Draw(unitTexture, position, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
-                    continue;
-                }
-
-                // Same size as before: independent of the (now more compact) menu row height
-                float gridScale = (float)Constants.UNIT_GRID_ICON_SIZE / unitTexture.Height * Constants.UNIT_GRID_SCALE;
-                Color gridColor = (unit.Status != UnitStatus.Idle) ? Color.Gray * 0.7f : Color.White;
-                _game._spriteBatch.Draw(unitTexture, regCenter, null, gridColor, 0f, Vector2.Zero, gridScale, SpriteEffects.None, 0f);
+                if (i == 0 || shownPlanet.Habitat[i] != Constants.NON_EXISTING_HABTITAT)
+                    DrawRegionContents(shownPlanet, i, unitsOnPlanet);
             }
 
             // Left menu: units, then ships, scrollable with the mouse wheel
@@ -401,6 +349,93 @@ namespace BroadenHorizons.Screens
             }
             // Draw tooltip
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
+        }
+
+        // ---------- Region contents ----------
+
+        // Every element has its own slot in the hexagon (see the HEX_* constants), so they never overlap
+        private void DrawRegionContents(Planet planet, int region, List<Unit> unitsOnPlanet)
+        {
+            Vector2 center = new(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);
+            int habitat = planet.Habitat[region];
+            int improvementIndex = habitat >= 0 ? planet.Improvements[region] : -1;
+            var here = unitsOnPlanet.Where(u => u.Region == region).ToList();
+            Unit worker = improvementIndex >= 0 ? here.FirstOrDefault(u => u.Status == UnitStatus.InImprovement) : null;
+            var others = here.Where(u => u != worker).ToList();
+
+            if (improvementIndex >= 0)
+            {
+                Vector2 middle = center + new Vector2(0, Constants.HEX_MAIN_Y);
+                Vector2 side = new(worker != null ? Constants.HEX_MAIN_SPACING / 2f : 0, 0);
+                DrawHexIcon(_game.Textures[_game.PlanetImprovements[improvementIndex].TextureId], middle - side, Constants.HEX_MAIN_SIZE, Color.White);
+                if (worker != null)
+                    DrawHexIcon(UnitTexture(worker), middle + side, Constants.HEX_MAIN_SIZE, Color.White);
+            }
+
+            // Units go lower when the middle holds an improvement or the unexplored mark
+            DrawUnitRow(center, others, improvementIndex >= 0 || habitat < 0);
+
+            if (showRegionNumber)
+                DrawRegionNumber(planet, region, center);
+        }
+
+        private Texture2D UnitTexture(Unit unit) => _game.Textures[GameData.UnitTypesByType[unit.Type].TextureId];
+
+        private void DrawUnitRow(Vector2 center, List<Unit> units, bool lower)
+        {
+            if (units.Count == 0) return;
+
+            int size = lower ? Constants.HEX_LOWER_SIZE
+                : units.Count > 2 ? Constants.HEX_CROWDED_UNIT_SIZE
+                : Constants.HEX_LONE_UNIT_SIZE;
+            float y = lower ? Constants.HEX_LOWER_Y : Constants.HEX_MAIN_Y;
+            float step = size * 0.9f;
+            int slots = Math.Min(units.Count, 3);
+            int shown = units.Count > 3 ? 2 : units.Count; // the third slot then counts the rest
+
+            for (int j = 0; j < slots; j++)
+            {
+                Vector2 position = center + new Vector2((j - (slots - 1) / 2f) * step, y);
+                if (j < shown)
+                {
+                    DrawHexIcon(UnitTexture(units[j]), position, size, units[j].Status == UnitStatus.Idle ? Color.White : Color.Gray * 0.7f);
+                }
+                else
+                {
+                    DrawPill(position, size, size);
+                    DrawCenteredText($"+{units.Count - shown}", position, Color.White);
+                }
+            }
+        }
+
+        private void DrawRegionNumber(Planet planet, int region, Vector2 center)
+        {
+            Color color;
+            if (region == _interaction.SelectedRegion) color = Color.Gold;
+            else if (planet.Habitat[region] < 0) color = Color.LightGray;
+            else color = planet.HabitatPopulated[region] ? Color.Yellow : Color.OrangeRed;
+
+            Vector2 position = center + new Vector2(0, Constants.HEX_NUMBER_Y);
+            DrawPill(position, 24, 16);
+            DrawCenteredText(region.ToString(), position, color);
+        }
+
+        private void DrawHexIcon(Texture2D texture, Vector2 position, int size, Color color) =>
+            _game._spriteBatch.Draw(texture, new Rectangle((int)(position.X - size / 2f), (int)(position.Y - size / 2f), size, size), color);
+
+        // Dark rounded background that keeps text readable over any habitat picture
+        private void DrawPill(Vector2 position, int width, int height)
+        {
+            var rect = new Rectangle((int)(position.X - width / 2f), (int)(position.Y - height / 2f), width, height);
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, rect, "", new Color(16, 20, 32), _game._bitmapFont);
+        }
+
+        private void DrawCenteredText(string text, Vector2 position, Color color)
+        {
+            float scale = Constants.HEX_TEXT_SCALE;
+            float width = _game._bitmapFont.MeasureString(text).Width * scale;
+            var topLeft = new Vector2((int)(position.X - width / 2f), (int)(position.Y - Constants.HEX_DIGIT_CENTRE * scale));
+            _game._spriteBatch.DrawString(_game._bitmapFont, text, topLeft, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
         }
 
         // ---------- Scrollable side menus ----------

@@ -220,10 +220,15 @@ namespace BroadenHorizons
             Textures[TextureId.Builder] = Content.Load<Texture2D>("images/Builder");
             Textures[TextureId.Engineer] = Content.Load<Texture2D>("images/Engineer");
 
-            for (int i = (int)TextureId.Resource1; i <= (int)TextureId.Resource11; i++)
+            // Region bonus icons, in TextureId order (Resource1 to Resource11)
+            string[] bonusImages =
+            [
+                "BonusMineralVein", "BonusFertileSoil", "BonusCrystalDeposits", "BonusIronOre", "BonusAncientSettlement",
+                "BonusTimber", "BonusGoldVein", "BonusExoticFlora", "BonusQuantumCrystals", "BonusGeothermalVents", "BonusGems"
+            ];
+            for (int i = 0; i < bonusImages.Length; i++)
             {
-                TextureId textureId = (TextureId)i;
-                Textures[textureId] = _regionBonusManager.CreateRegionBonusCircleTexture(textureId, GraphicsDevice);
+                Textures[TextureId.Resource1 + i] = Content.Load<Texture2D>($"images/{bonusImages[i]}");
             }
 
             // Planet improvement icons: each file is named after its TextureId

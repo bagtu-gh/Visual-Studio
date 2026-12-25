@@ -60,41 +60,6 @@ namespace BroadenHorizons
             ]);
         }
 
-        public Texture2D CreateRegionBonusCircleTexture(TextureId regionBonusId, GraphicsDevice graphicsDevice)
-        {
-            Texture2D texture = new Texture2D(graphicsDevice, 32, 32);
-            Color[] data = new Color[32 * 32];
-
-            // Simple colored circle based on region bonus type
-            Color color = regionBonusId switch
-            {
-                TextureId.Resource1 => new Color(184, 115, 51), // Copper (brownish)
-                TextureId.Resource2 => Color.Green,              // Fertile Soil
-                TextureId.Resource3 => Color.Cyan,               // Crystals
-                TextureId.Resource4 => Color.Gray,               // Iron
-                TextureId.Resource5 => new Color(255, 140, 0),   // Ancient Ruins (orange)
-                TextureId.Resource6 => Color.Brown,              // Rich Timber
-                TextureId.Resource7 => Color.Gold,               // Gold
-                TextureId.Resource8 => Color.LimeGreen,          // Exotic Flora
-                TextureId.Resource9 => Color.Violet,             // Quantum Crystals
-                TextureId.Resource10 => Color.Red,                // Geothermal Vents
-                TextureId.Resource11 => Color.Magenta,            // Precious Gems
-                _ => Color.White
-            };
-
-            for (int x = 0; x < 32; x++)
-            {
-                for (int y = 0; y < 32; y++)
-                {
-                    float dist = (float)Math.Sqrt((x - 16) * (x - 16) + (y - 16) * (y - 16));
-                    data[x + y * 32] = dist < 12 ? color : Color.Transparent;
-                }
-            }
-
-            texture.SetData(data);
-            return texture;
-        }
-
         public void AssignRegionBonusesToPlanet(Planet planet, bool isStartingPlanet = false)
         {
             // Calculate max bonuses based on planet size
@@ -216,15 +181,9 @@ namespace BroadenHorizons
                 var bonus = _regionBonusTypes[bonusIndex];
                 if (textures.TryGetValue(bonus.TextureId, out Texture2D bonusTexture))
                 {
-                    Vector2 bonusCenter = new Vector2(
-                        hexCenter.X,
-                        hexCenter.Y - Constants.HEX_SIZE / 3
-                    );
-
-                    float bonusScale = Constants.HEX_SIZE / 2.2f / bonusTexture.Width;
-                    spriteBatch.Draw(bonusTexture, bonusCenter, null, Color.White, 0f,
-                        new Vector2(bonusTexture.Width / 2, bonusTexture.Height / 2),
-                        bonusScale, SpriteEffects.None, 0f);
+                    int size = Constants.HEX_BONUS_SIZE;
+                    var area = new Rectangle((int)(hexCenter.X - size / 2f), (int)(hexCenter.Y + Constants.HEX_BONUS_Y - size / 2f), size, size);
+                    spriteBatch.Draw(bonusTexture, area, Color.White);
                 }
             }
         }

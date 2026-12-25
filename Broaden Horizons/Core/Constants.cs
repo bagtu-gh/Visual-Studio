@@ -43,16 +43,28 @@ namespace BroadenHorizons
         public const float PLANET_GALAXY_SCALE = 75f;
         public const int HEX_SIZE = 115;
 
+        // Layout inside a region hexagon: icon sizes, and vertical offsets from its centre.
+        // Top: region bonus. Middle: improvement and its worker. Lower: other units. Bottom: region number.
+        public const int HEX_BONUS_SIZE = 30;
+        public const int HEX_BONUS_Y = -41;
+        public const int HEX_MAIN_SIZE = 38;                  // improvement and worker
+        public const int HEX_MAIN_Y = 0;
+        public const int HEX_MAIN_SPACING = 42;               // between their centres
+        public const int HEX_LOWER_SIZE = 24;                 // units below an improvement
+        public const int HEX_LOWER_Y = 30;
+        public const int HEX_LONE_UNIT_SIZE = 44;             // one or two units in a region without improvement
+        public const int HEX_CROWDED_UNIT_SIZE = 30;          // three or more units in a region without improvement
+        public const int HEX_NUMBER_Y = 50;
+        public const float HEX_TEXT_SCALE = 0.8f;             // region number and "+N" counter
+        public const int HEX_DIGIT_CENTRE = 16;               // from the top of a text line to the middle of the digits in font.fnt
+
         // Planet Menu
         public const int UNIT_MENU_X = 25;
         public const int UNIT_MENU_START_Y = 110;
         public const int UNIT_MENU_ROW_HEIGHT = 80;           // height of a row in the scrollable side menus (9 rows fit on screen)
-        public const int UNIT_GRID_ICON_SIZE = 90;            // pixel height the unit icons on the region grid are scaled from (was ROW_HEIGHT - PADDING)
         public const int UNIT_MENU_PANEL_WIDTH = 300;         // width of the left menu (clipping and mouse wheel zone)
         public const int UNIT_MENU_PADDING = 10;
         public const float UNEXPLORED_SCALE = 0.08f;
-        public const float UNIT_GRID_SCALE = 0.45f;
-        public const float UNIT_OCCUPANT_ICON_SIZE = 32f;      // icon of a unit working an improvement
         public const int RECRUIT_MENU_X = 1225;
 
         public const int NUM_STARS = 1200;                    // on a Medium map plus its margins; scaled with the map area
