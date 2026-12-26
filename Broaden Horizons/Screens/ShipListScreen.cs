@@ -11,12 +11,6 @@ namespace BroadenHorizons.Screens
     {
         private readonly BH _game;
         private Vector2 _scrollOffset = Vector2.Zero;
-        private const float RowHeight = Constants.LIST_ROW_HEIGHT;
-        private const float HeaderHeight = Constants.LIST_HEADER_HEIGHT;
-        private readonly float[] colWidths = [250, 140, 200, 130, 200, 200, 110, 110];
-        private const float SPACING = 15f;
-        private readonly int UnderlinePadding = 15;
-
         public ShipListScreen(BH game)
         {
             _game = game;
@@ -57,198 +51,114 @@ namespace BroadenHorizons.Screens
             _scrollOffset.Y = MathHelper.Clamp(_scrollOffset.Y, 0, GetMaxScroll());
         }
 
-        // Screen Y of the first row, below the title, summary and table header
-        private float RowsTop => Constants.TOP_BAR_HEIGHT + SPACING + _game._bitmapFontBig.MeasureString("A").Height + SPACING
-            + _game._bitmapFont.MeasureString("A").Height + SPACING + HeaderHeight;
-
-        private float ViewportHeight => Constants.SCREEN_HEIGHT - RowsTop - 35; // bottom margin
-
-        private float GetMaxScroll() => Math.Max(0, _game._shipManager.Ships.Count * RowHeight - ViewportHeight);
+        private float GetMaxScroll() => ListUI.MaxScroll(_game._shipManager.Ships.Count);
 
         public void Draw(GameTime gameTime)
         {
-            _game.GraphicsDevice.Clear(Color.DarkSlateBlue);
+            _game.GraphicsDevice.Clear(ListUI.Background);
+            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn,
+                _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction,
+                background: ListUI.TopBar);
 
-            float startY = Constants.TOP_BAR_HEIGHT + SPACING;
-            float startX = 50f;
-
-            // Top Bar
-            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global,
-                _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
-
-            // Title
-            string title = "FLEET OVERVIEW";
-            Vector2 titleSize = _game._bitmapFontBig.MeasureString(title);
-            _game._spriteBatch.DrawString(_game._bitmapFontBig, title,
-                new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, startY - 5), Color.White);
-
-            // Summary
-            float summaryY = startY + titleSize.Y + SPACING;
             var ships = _game._shipManager.Ships;
-            int docked = ships.Count(s => s.Status == ShipStatus.Docked);
-            int building = ships.Count(s => s.Status == ShipStatus.UnderConstruction);
-            int transit = ships.Count(s => s.Status == ShipStatus.InTransit);
-            string summary = $"Total Ships: {ships.Count}   •   Docked: {docked}   •   Building: {building}   •   In Transit: {transit}";
-            Vector2 summarySize = _game._bitmapFont.MeasureString(summary);
-            _game._spriteBatch.DrawString(_game._bitmapFont, summary, new Vector2(startX, summaryY), Color.LightGray);
+            ListUI.DrawHeading(_game, "FLEET",
+                (ships.Count, "ships", ListUI.Text),
+                (ships.Count(s => s.Status == ShipStatus.Docked), "docked", ListUI.Green),
+                (ships.Count(s => s.Status == ShipStatus.UnderConstruction), "building", ListUI.Amber),
+                (ships.Count(s => s.Status == ShipStatus.InTransit), "in transit", ListUI.Cyan));
 
-            // Headers
-            float headerY = summaryY + summarySize.Y + SPACING;
-            DrawTableHeader(startX, headerY);
+            ListUI.DrawColumnHeader(_game, 160, "Ship");
+            ListUI.DrawColumnHeader(_game, 470, "Status");
+            ListUI.DrawColumnHeader(_game, 700, "Route");
+            ListUI.DrawColumnHeader(_game, 1150, "Arrival");
+            ListUI.DrawColumnHeader(_game, 1330, "Cargo");
 
-            // === Scissor Area for scrolling rows ===
-            float contentStartY = RowsTop;
-            float contentHeight = ViewportHeight;
-
-            Rectangle scissorRect = new Rectangle(
-                (int)startX - 20,
-                (int)contentStartY,
-                Constants.SCREEN_WIDTH - (int)startX + 20,
-                (int)contentHeight
-            );
-
-            // End current batch and start clipped batch
-            _game._spriteBatch.End();
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState,
-                null, UIHelpers.ScissorRasterizerState);
-
-            _game.GraphicsDevice.ScissorRectangle = scissorRect;
-
-            // Draw Rows (clipped)
-            float rowY = RowsTop - _scrollOffset.Y;
-
+            ListUI.BeginRows(_game);
             for (int i = 0; i < ships.Count; i++)
             {
-                if (rowY > Constants.SCREEN_HEIGHT) break;
-
-                var ship = ships[i];
-                var shipType = GameData.ShipTypesByType[ship.TypeIndex];
-
-                DrawShipRow(ship, shipType, startX, rowY, i % 2 == 0);
-                rowY += RowHeight;
+                Rectangle card = ListUI.CardBounds(i, _scrollOffset.Y);
+                if (card.Bottom >= ListUI.RowsTop && card.Y <= Constants.SCREEN_HEIGHT)
+                    DrawShipCard(ships[i], card);
             }
-
-            // End clipped batch
-            _game._spriteBatch.End();
-
-            // Restart normal spritebatch for footer
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
-
-            // Scroll bar to the right of the table
-            var scrollTrack = new Rectangle((int)(startX + colWidths.Sum()) + UnderlinePadding + 8, (int)RowsTop,
-                Constants.SCROLLBAR_WIDTH, (int)ViewportHeight);
-            UIHelpers.DrawScrollBar(_game._spriteBatch, _game._pixel, scrollTrack, ViewportHeight, ships.Count * RowHeight, _scrollOffset.Y);
-
-            // Tooltip goes last so it is drawn above everything (and outside the scissor area)
-            UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
+            ListUI.EndRows(_game, ships.Count, _scrollOffset.Y);
         }
 
-        private void DrawTableHeader(float x, float y)
+        private void DrawShipCard(Ship ship, Rectangle card)
         {
-            string[] headers = ["Ship", "Type", "Home Planet", "Status", "Location", "Destination", "ETA", "Cargo"];
-            float currentX = x;
-            for (int i = 0; i < headers.Length; i++)
+            ShipType shipType = GameData.ShipTypesByType[ship.TypeIndex];
+            var (status, color) = ship.Status switch
             {
-                _game._spriteBatch.DrawString(_game._bitmapFont, headers[i],
-                    new Vector2(currentX, y + 8), Color.Yellow);
-                currentX += colWidths[i];
-            }
-
-            _game._spriteBatch.DrawLine(_game._pixel,
-                new Vector2(x - UnderlinePadding, y + 40),
-                new Vector2(x + colWidths.Sum() + UnderlinePadding, y + 40), Color.Yellow * 0.8f);
-        }
-
-        private void DrawShipRow(Ship ship, ShipType shipType, float startX, float y, bool evenRow)
-        {
-            float currentX = startX;
-
-            // Row background
-            if (evenRow)
-            {
-                _game._spriteBatch.Draw(_game._pixel,
-                    new Rectangle((int)startX - 10, (int)y, (int)colWidths.Sum() + 16, (int)RowHeight),
-                    new Color(28, 32, 48, 220));
-            }
-
-            // Vertical centering for text
-            float fontHeight = _game._bitmapFont.MeasureString("A").Height;
-            float textY = y + (RowHeight - fontHeight) / 2f;
-
-            // === Column 1: Icon + Name ===
-            var texture = _game.Textures[shipType.TextureId];
-            
-            // Dynamic icon scaling
-            float targetIconHeight = RowHeight * 0.72f;
-            float iconScale = targetIconHeight / texture.Height;
-
-            Vector2 iconPos = new Vector2(
-                currentX,
-                y + (RowHeight - texture.Height * iconScale) / 2f
-            );
-
-            _game._spriteBatch.Draw(texture, iconPos, null, Color.White, 0f, Vector2.Zero,
-                iconScale, SpriteEffects.None, 0f);
-
-            // Ship name positioned after icon
-            string name = string.IsNullOrEmpty(ship.Name) ? shipType.Name : ship.Name;
-            float nameX = currentX + 6 + (texture.Width * iconScale);
-            
-            _game._spriteBatch.DrawString(_game._bitmapFont, name,
-                new Vector2(nameX, textY), Color.White);
-
-            currentX += colWidths[0];
-
-            // === Type ===
-            _game._spriteBatch.DrawString(_game._bitmapFont, shipType.Name,
-                new Vector2(currentX, textY), Color.LightSkyBlue);
-            currentX += colWidths[1];
-
-            // === Home Planet ===
-            string home = _game.Planets[ship.AssignedPlanet].Name;
-            _game._spriteBatch.DrawString(_game._bitmapFont, home,
-                new Vector2(currentX, textY), Color.White);
-            currentX += colWidths[2];
-
-            // === Status ===
-            Color statusColor = ship.Status switch
-            {
-                ShipStatus.Docked => Color.LimeGreen,
-                ShipStatus.UnderConstruction => Color.Goldenrod,
-                ShipStatus.InTransit => Color.Cyan,
-                _ => Color.White
+                ShipStatus.Docked => ("Docked", ListUI.Green),
+                ShipStatus.UnderConstruction => ("Building", ListUI.Amber),
+                ShipStatus.InTransit => ("In transit", ListUI.Cyan),
+                _ => (ship.Status.ToString(), ListUI.Grey)
             };
-            string statusText = ship.Status.ToString();
-            _game._spriteBatch.DrawString(_game._bitmapFont, statusText,
-                new Vector2(currentX, textY), statusColor);
-            currentX += colWidths[3];
 
-            // === Location ===
-            string location = ship.Status == ShipStatus.InTransit ? "Travelling" : _game.Planets[ship.AssignedPlanet].Name;
-            _game._spriteBatch.DrawString(_game._bitmapFont, location,
-                new Vector2(currentX, textY), Color.White);
-            currentX += colWidths[4];
+            ListUI.DrawCard(_game, card, color, ListUI.IsHovered(card, _game.mousePos.ToPoint()));
 
-            // === Destination ===
-            string dest = ship.TargetPlanet >= 0 ? _game.Planets[ship.TargetPlanet].Name : "—";
-            _game._spriteBatch.DrawString(_game._bitmapFont, dest,
-                new Vector2(currentX, textY), Color.LightGray);
-            currentX += colWidths[5];
+            int middle = card.Center.Y;
+            int upper = card.Y + 28;
+            int lower = card.Y + 56;
 
-            // === ETA ===
-            string eta = ship.Status == ShipStatus.InTransit && ship.FinalTurnAction > _game.State.Turn
-                ? $"{ship.FinalTurnAction - _game.State.Turn} turns"
-                : "—";
-            _game._spriteBatch.DrawString(_game._bitmapFont, eta,
-                new Vector2(currentX, textY), Color.Orange);
-            currentX += colWidths[6];
+            // Ship
+            ListUI.DrawIcon(_game, shipType.TextureId, card.X + 24, middle, 58, Color.White);
+            string name = string.IsNullOrEmpty(ship.Name) ? shipType.Name : ship.Name;
+            ListUI.DrawText(_game, _game._bitmapFont, name, 160, upper, ListUI.Text);
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, shipType.Name, 160, lower, ListUI.Muted);
 
-            // === Cargo ===
-            string cargo = shipType.Type == ShipTypeEnum.Freighter
-                ? $"{ship.CargoFood}F/{ship.CargoMat}M"
-                : "—";
-            _game._spriteBatch.DrawString(_game._bitmapFont, cargo,
-                new Vector2(currentX, textY), Color.LightGreen);
+            ListUI.DrawPill(_game, 470, middle, status, color);
+
+            // Route and arrival
+            const int routeX = 700, routeWidth = 380;
+            string origin = _game.Planets[ship.AssignedPlanet].Name;
+            int turn = _game.State.Turn;
+            string arrival = "-";
+
+            if (ship.Status == ShipStatus.InTransit && ship.TargetPlanet >= 0)
+            {
+                string destination = _game.Planets[ship.TargetPlanet].Name;
+                float progress = (turn - ship.BeginTurnAction) / (float)Math.Max(1, ship.FinalTurnAction - ship.BeginTurnAction);
+                ListUI.DrawText(_game, _game._bitmapFont, origin, routeX, upper, ListUI.Text);
+                int destinationWidth = (int)_game._bitmapFont.MeasureString(destination).Width;
+                ListUI.DrawText(_game, _game._bitmapFont, destination, routeX + routeWidth - destinationWidth, upper, ListUI.Text);
+                ListUI.DrawBar(_game, routeX, lower - 3, routeWidth, progress, color);
+
+                int markerX = routeX + (int)(routeWidth * MathHelper.Clamp(progress, 0f, 1f));
+                _game._spriteBatch.Draw(_game._pixel, new Rectangle(markerX - 4, lower - 7, 8, 14), ListUI.Text);
+                arrival = Turns(ship.FinalTurnAction - turn);
+            }
+            else if (ship.Status == ShipStatus.UnderConstruction)
+            {
+                ListUI.DrawText(_game, _game._bitmapFont, origin, routeX, upper, ListUI.Text);
+                var order = _game.TurnActions.FirstOrDefault(a => a.ActionType == ActionType.BuildingShip && a.ID == ship.ID);
+                if (order != null)
+                {
+                    float progress = (turn - order.ActionTurn) / (float)Math.Max(1, order.TurnFinal - order.ActionTurn);
+                    ListUI.DrawBar(_game, routeX, lower - 3, routeWidth, progress, color);
+                    arrival = $"ready in {Turns(order.TurnFinal - turn)}";
+                }
+            }
+            else
+            {
+                ListUI.DrawText(_game, _game._bitmapFont, origin, routeX, middle, ListUI.Text);
+            }
+
+            ListUI.DrawText(_game, _game._bitmapFont, arrival, 1150, middle, arrival == "-" ? ListUI.Muted : ListUI.Amber);
+
+            // Cargo
+            if (shipType.Type == ShipTypeEnum.Freighter)
+            {
+                ListUI.DrawIcon(_game, TextureId.Food, 1330, middle, 28, Color.White);
+                ListUI.DrawText(_game, _game._bitmapFont, ship.CargoFood.ToString(), 1364, middle, ListUI.Text);
+                ListUI.DrawIcon(_game, TextureId.Materials, 1410, middle, 28, Color.White);
+                ListUI.DrawText(_game, _game._bitmapFont, ship.CargoMat.ToString(), 1444, middle, ListUI.Text);
+            }
+            else
+            {
+                ListUI.DrawText(_game, _game._bitmapFont, "-", 1330, middle, ListUI.Muted);
+            }
         }
+
+        private static string Turns(int turns) => turns == 1 ? "1 turn" : $"{Math.Max(0, turns)} turns";
     }
 }

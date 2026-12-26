@@ -16,7 +16,7 @@ Controls (galaxy map)
 - Mouse wheel: zoom, from the whole map up to 200%
 - Click a known planet to open it
 - Escape: open the main menu
-- The buttons in the top bar do the same as the keys
+- The icon buttons in the top bar do the same as the keys; hover one to see its name and key
 
 Controls (other screens)
 - Planet list: click an explored or owned planet to open it; P or Escape closes the list

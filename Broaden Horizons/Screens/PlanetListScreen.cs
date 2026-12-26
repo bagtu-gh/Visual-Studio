@@ -12,23 +12,6 @@ namespace BroadenHorizons.Screens
         private readonly BH _game;
         private Vector2 _scrollOffset = Vector2.Zero;
 
-        private const float RowHeight = Constants.LIST_ROW_HEIGHT;
-        private const float HeaderHeight = Constants.LIST_HEADER_HEIGHT;
-        private readonly float[] colWidths = [200, 80, 150, 70, 80, 325, 70, 70];
-        private readonly bool[] isCentered = [false, true, false, true, true, false, true, true];
-        private readonly string[] headers = [
-            "Planet",
-            "Size",
-            "Status",
-            "Res",
-            "Temp",
-            "Production",
-            "Pop",
-            "Units"
-        ];
-        private const float SPACING = 15f;
-        private readonly int UnderlinePadding = 15;
-
         public PlanetListScreen(BH game)
         {
             _game = game;
@@ -58,35 +41,24 @@ namespace BroadenHorizons.Screens
             // Clicking on a planet row goes to that planet's screen (only if explored/owned)
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
-                float rowY = RowsTop - _scrollOffset.Y;
-                float startX = 50f;
-                float totalRowWidth = colWidths.Sum();
-
-                // Rows scrolled under the header/outside the table must not be clickable
-                float tableTop = RowsTop;
-                float tableBottom = Constants.SCREEN_HEIGHT - 35;
-
+                Point point = mouse.Position;
                 for (int i = 0; i < _game.Planets.Length; i++)
                 {
-                    if (mouse.Y >= tableTop && mouse.Y <= tableBottom &&
-                        mouse.Y >= rowY && mouse.Y <= rowY + RowHeight &&
-                        mouse.X >= startX && mouse.X <= startX + totalRowWidth)
+                    if (!ListUI.IsHovered(ListUI.CardBounds(i, _scrollOffset.Y), point)) continue;
+
+                    var planet = _game.Planets[i];
+                    if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
                     {
-                        var planet = _game.Planets[i];
-                        if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
-                        {
-                            _game.CurrentPlanet = i;
-                            _game.CurrentState = BH.GameState.PlanetScreen;
-                            _game.requireMouseRelease = true;
-                            return;
-                        }
-                        else if (planet.Status == PlanetStatus.Unexplored)
-                        {
-                            _game._messageManager.Show($"{planet.Name} is not explored yet", MessageType.Info, null, "INFO");
-                            return;
-                        }
+                        _game.CurrentPlanet = i;
+                        _game.CurrentState = BH.GameState.PlanetScreen;
+                        _game.requireMouseRelease = true;
+                        return;
                     }
-                    rowY += RowHeight;
+                    if (planet.Status == PlanetStatus.Unexplored)
+                    {
+                        _game._messageManager.Show($"{planet.Name} is not explored yet", MessageType.Info, null, "INFO");
+                        return;
+                    }
                 }
             }
 
@@ -102,216 +74,117 @@ namespace BroadenHorizons.Screens
             _scrollOffset.Y = MathHelper.Clamp(_scrollOffset.Y, 0, GetMaxScroll());
         }
 
-        // Screen Y of the first row, below the title, summary and table header
-        private float RowsTop => Constants.TOP_BAR_HEIGHT + SPACING + _game._bitmapFontBig.MeasureString("A").Height + SPACING
-            + _game._bitmapFont.MeasureString("A").Height + SPACING + HeaderHeight;
-
-        private float ViewportHeight => Constants.SCREEN_HEIGHT - RowsTop - 35; // bottom margin
-
-        private float GetMaxScroll() => Math.Max(0, _game.Planets.Length * RowHeight - ViewportHeight);
+        private float GetMaxScroll() => ListUI.MaxScroll(_game.Planets.Length);
 
         public void Draw(GameTime gameTime)
         {
-            _game.GraphicsDevice.Clear(Color.DarkSlateBlue);
+            _game.GraphicsDevice.Clear(ListUI.Background);
+            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn,
+                _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction,
+                background: ListUI.TopBar);
 
-            float startY = Constants.TOP_BAR_HEIGHT + SPACING;
-            float startX = 50f;
+            ListUI.DrawHeading(_game, "PLANETS",
+                (_game.Planets.Length, "planets", ListUI.Text),
+                (_game.Planets.Count(p => p.Status == PlanetStatus.Owned), "owned", ListUI.Green),
+                (_game.Planets.Count(p => p.Status == PlanetStatus.Explored), "explored", ListUI.Cyan));
 
-            // Top Bar
-            _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global,
-                _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
+            ListUI.DrawColumnHeader(_game, 160, "Planet");
+            ListUI.DrawColumnHeader(_game, 380, "Status");
+            ListUI.DrawColumnHeader(_game, 540, "Temp.");
+            ListUI.DrawColumnHeader(_game, 690, "Food");
+            ListUI.DrawColumnHeader(_game, 850, "Materials");
+            ListUI.DrawColumnHeader(_game, 1010, "Energy");
+            ListUI.DrawColumnHeader(_game, 1150, "Science");
+            ListUI.DrawColumnHeader(_game, 1250, "Population");
+            ListUI.DrawColumnHeader(_game, 1450, "Units");
 
-            // Title
-            string title = "PLANET LIST";
-            Vector2 titleSize = _game._bitmapFontBig.MeasureString(title);
-            _game._spriteBatch.DrawString(_game._bitmapFontBig, title,
-                new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, startY), Color.White);
-
-            // Summary
-            float summaryY = startY + titleSize.Y + SPACING;
-            int owned = _game.Planets.Count(p => p.Status == PlanetStatus.Owned);
-            int explored = _game.Planets.Count(p => p.Status == PlanetStatus.Explored);
-            string summary = $"Total Planets: {_game.Planets.Length}   •   Owned: {owned}   •   Explored: {explored}";
-            Vector2 summarySize = _game._bitmapFont.MeasureString(summary);
-            _game._spriteBatch.DrawString(_game._bitmapFont, summary, new Vector2(startX, summaryY), Color.LightGray);
-
-            // Headers
-            float headerY = summaryY + summarySize.Y + SPACING;
-            DrawTableHeader(startX, headerY);
-
-            // === Scissor Area for scrolling content ===
-            float contentStartY = RowsTop;
-            float contentHeight = ViewportHeight;
-
-            Rectangle scissorRect = new Rectangle(
-                (int)startX - 20,
-                (int)contentStartY,
-                Constants.SCREEN_WIDTH - (int)startX + 40,
-                (int)contentHeight
-            );
-
-            // End current batch and start clipped one
-            _game._spriteBatch.End();
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState,
-                null, UIHelpers.ScissorRasterizerState);
-
-            _game.GraphicsDevice.ScissorRectangle = scissorRect;
-
-            // Draw Rows (clipped)
-            float rowY = RowsTop - _scrollOffset.Y;
-
+            ListUI.BeginRows(_game);
             for (int i = 0; i < _game.Planets.Length; i++)
             {
-                if (rowY > Constants.SCREEN_HEIGHT) break;
-
-                var planet = _game.Planets[i];
-                DrawPlanetRow(planet, i, startX, rowY, i % 2 == 0);
-                rowY += RowHeight;
+                Rectangle card = ListUI.CardBounds(i, _scrollOffset.Y);
+                if (card.Bottom >= ListUI.RowsTop && card.Y <= Constants.SCREEN_HEIGHT)
+                    DrawPlanetCard(_game.Planets[i], i, card);
             }
-
-            // End clipped batch
-            _game._spriteBatch.End();
-
-            // Restart normal drawing for footer
-            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
-
-            // Scroll bar to the right of the table
-            var scrollTrack = new Rectangle((int)(startX + colWidths.Sum()) + UnderlinePadding + 8, (int)RowsTop,
-                Constants.SCROLLBAR_WIDTH, (int)ViewportHeight);
-            UIHelpers.DrawScrollBar(_game._spriteBatch, _game._pixel, scrollTrack, ViewportHeight, _game.Planets.Length * RowHeight, _scrollOffset.Y);
-
-            // Tooltip goes last so it is drawn above everything (and outside the scissor area)
-            UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
+            ListUI.EndRows(_game, _game.Planets.Length, _scrollOffset.Y);
         }
 
-        private void DrawTableHeader(float x, float y)
+        private void DrawPlanetCard(Planet planet, int planetIndex, Rectangle card)
         {
-            float currentX = x;
-            for (int i = 0; i < headers.Length; i++)
+            bool known = planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored;
+            bool owned = planet.Status == PlanetStatus.Owned;
+            var (status, color) = planet.Status switch
             {
-                if (isCentered[i])
-                {
-                    Vector2 textSize = _game._bitmapFont.MeasureString(headers[i]);
-                    _game._spriteBatch.DrawString(_game._bitmapFont, headers[i],
-                        new Vector2(currentX + (colWidths[i] - textSize.X) / 2f, y + 8), Color.Yellow);
-                }
-                else
-                {
-                    _game._spriteBatch.DrawString(_game._bitmapFont, headers[i],
-                        new Vector2(currentX, y + 8), Color.Yellow);
-                }
-                currentX += colWidths[i];
-            }
-
-            _game._spriteBatch.DrawLine(_game._pixel,
-                new Vector2(x - UnderlinePadding, y + 40),
-                new Vector2(x + colWidths.Sum() + UnderlinePadding, y + 40), Color.Yellow * 0.8f);
-        }
-
-        private void DrawPlanetRow(Planet planet, int planetIndex, float startX, float y, bool evenRow)
-        {
-            float currentX = startX;
-
-            // Alternating row background
-            if (evenRow)
-            {
-                _game._spriteBatch.Draw(_game._pixel,
-                    new Rectangle((int)startX - 10, (int)y, (int)colWidths.Sum() + 16, (int)RowHeight),
-                    new Color(28, 32, 48, 220));
-            }
-
-            // Vertical text centering
-            float fontHeight = _game._bitmapFont.MeasureString("A").Height;
-            float textY = y + (RowHeight - fontHeight) / 2f;
-
-            // 1. Planet Name
-            _game._spriteBatch.DrawString(_game._bitmapFont, planet.Name,
-                new Vector2(currentX, textY), Color.White);
-            currentX += colWidths[0];
-
-            // 2. Size
-            string sizeText = (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
-                ? planet.Dimens.ToString()
-                : "??";
-            Vector2 sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-            float sizeCenterX = currentX + (colWidths[1] - sizeMeasure.X) / 2f;
-            _game._spriteBatch.DrawString(_game._bitmapFont, sizeText,
-                new Vector2(sizeCenterX, textY), Color.White);
-            currentX += colWidths[1];
-
-            // 3. Status
-            Color statusColor = planet.Status switch
-            {
-                PlanetStatus.Owned => Color.LimeGreen,
-                PlanetStatus.Explored => Color.Cyan,
-                PlanetStatus.Unexplored => Color.Gray,
-                _ => Color.Orange
+                PlanetStatus.Owned => ("Owned", ListUI.Green),
+                PlanetStatus.Explored => ("Explored", ListUI.Cyan),
+                PlanetStatus.Unexplored => ("Unexplored", ListUI.Grey),
+                _ => ("Probe sent", ListUI.Amber)
             };
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, planet.Status.ToString(),
-            new Vector2(currentX, textY), statusColor);
-            currentX += colWidths[2];
+            ListUI.DrawCard(_game, card, color, ListUI.IsHovered(card, _game.mousePos.ToPoint()));
 
-            // 4. Resources
-            sizeText = planet.RegionBonuses.Count.ToString();
-            sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-            sizeCenterX = currentX + (colWidths[3] - sizeMeasure.X) / 2f;
+            int middle = card.Center.Y;
+            int upper = card.Y + 28;
+            int lower = card.Y + 56;
 
-            string resources = (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
-                ? planet.RegionBonuses.Count.ToString()
-                : "??";
-            _game._spriteBatch.DrawString(_game._bitmapFont, resources,
-                new Vector2(sizeCenterX, textY), Color.LightGreen);
-            currentX += colWidths[3];
+            // Planet: unknown ones are shown in grey, without details
+            ListUI.DrawIcon(_game, planet.TextureId, card.X + 26, middle, 56, known ? planet.TintColor : ListUI.Grey);
+            ListUI.DrawText(_game, _game._bitmapFont, planet.Name, 160, upper, known ? ListUI.Text : ListUI.Muted);
+            string details = known ? $"{planet.Dimens} regions, {planet.RegionBonuses.Count} bonus" : "??";
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, details, 160, lower, ListUI.Muted);
 
-            // 5. Temperature
-            var dataList = Functions.GetTemperatureRangeData(planet.Temperature);
-            Color tempColor = dataList.TintColor;
-            if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
+            ListUI.DrawPill(_game, 380, middle, status, color);
+
+            if (known)
             {
-                sizeText = planet.Temperature.ToString();
-                sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-                sizeCenterX = currentX + (colWidths[4] - sizeMeasure.X) / 2f;
-                _game._spriteBatch.DrawString(_game._bitmapFont, planet.Temperature.ToString(),
-                    new Vector2(sizeCenterX, textY), tempColor);
+                Color heat = planet.Temperature < 16 ? ListUI.Blue
+                    : planet.Temperature <= 40 ? ListUI.Green
+                    : planet.Temperature <= 65 ? ListUI.Orange
+                    : ListUI.Red;
+                ListUI.DrawPill(_game, 540, middle, $"{planet.Temperature} C", heat);
             }
             else
             {
-                sizeText = "---";
-                sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-                sizeCenterX = currentX + (colWidths[4] - sizeMeasure.X) / 2f;
-                _game._spriteBatch.DrawString(_game._bitmapFont, "---", new Vector2(sizeCenterX, textY), Color.Gray);
+                Missing(540, middle);
             }
-            currentX += colWidths[4];
 
-            // 6. Production
-            if (planet.Status == PlanetStatus.Owned)
+            if (owned)
             {
                 var production = _game._productionManager.CalculateProduction(planetIndex);
-                string prod = $"F:{planet.Food}({Functions.GetSignedValue(production.Food)}) M:{planet.Mat}({Functions.GetSignedValue(production.Materials)}) S+{production.Science} E:{planet.Energy}({Functions.GetSignedValue(production.Energy)})";
-                _game._spriteBatch.DrawString(_game._bitmapFont, prod, new Vector2(currentX, textY), Color.LightGreen);
+                DrawResource(TextureId.Food, 690, card, planet.Food, production.Food);
+                DrawResource(TextureId.Materials, 850, card, planet.Mat, production.Materials);
+                DrawResource(TextureId.Energy, 1010, card, planet.Energy, production.Energy);
+                ListUI.DrawText(_game, _game._bitmapFont, Functions.GetSignedValue(production.Science), 1150, middle, ListUI.Cyan);
+
+                int capacity = Functions.GetMaxPopulation(planet);
+                ListUI.DrawText(_game, _game._bitmapFont, $"{planet.Population} / {capacity}", 1250, upper, ListUI.Text);
+                ListUI.DrawBar(_game, 1250, lower - 3, 150, planet.Population / (float)Math.Max(1, capacity), ListUI.Green);
             }
             else
             {
-                _game._spriteBatch.DrawString(_game._bitmapFont, "---", new Vector2(currentX, textY), Color.Gray);
+                foreach (int x in new[] { 690, 850, 1010, 1150, 1250 })
+                    Missing(x, middle);
             }
-            currentX += colWidths[5];
 
-            // 7. Population
-            sizeText = planet.Population.ToString();
-            sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-            sizeCenterX = currentX + (colWidths[6] - sizeMeasure.X) / 2f;
-            _game._spriteBatch.DrawString(_game._bitmapFont, planet.Population.ToString(),
-                new Vector2(sizeCenterX, textY), Color.White);
-            currentX += colWidths[6];
-
-            // 8. Units on Planet
-            int unitCount = _game._unitManager.GetUnitsOnPlanet(planetIndex).Count;
-            sizeText = unitCount.ToString();
-            sizeMeasure = _game._bitmapFont.MeasureString(sizeText);
-            sizeCenterX = currentX + (colWidths[7] - sizeMeasure.X) / 2f;
-            _game._spriteBatch.DrawString(_game._bitmapFont, unitCount.ToString(),
-                new Vector2(sizeCenterX, textY), Color.White);
+            if (known)
+            {
+                int units = _game._unitManager.GetUnitsOnPlanet(planetIndex).Count;
+                ListUI.DrawText(_game, _game._bitmapFont, units.ToString(), 1462, middle, units > 0 ? ListUI.Text : ListUI.Muted);
+            }
+            else
+            {
+                Missing(1462, middle);
+            }
         }
+
+        private void DrawResource(TextureId icon, int x, Rectangle card, int stored, int change)
+        {
+            ListUI.DrawIcon(_game, icon, x, card.Center.Y, 32, Color.White);
+            ListUI.DrawText(_game, _game._bitmapFont, stored.ToString(), x + 40, card.Y + 28, ListUI.Text);
+            Color color = change > 0 ? ListUI.Green : change < 0 ? ListUI.Red : ListUI.Muted;
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, Functions.GetSignedValue(change), x + 40, card.Y + 56, color);
+        }
+
+        private void Missing(int x, int centreY) =>
+            ListUI.DrawText(_game, _game._bitmapFont, "-", x, centreY, ListUI.Muted);
     }
 }

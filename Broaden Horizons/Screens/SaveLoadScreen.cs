@@ -86,15 +86,15 @@ namespace BroadenHorizons.Screens
 
         public void Draw(GameTime gameTime)
         {
-            _game.GraphicsDevice.Clear(Constants.BACKGROUND_COLOR);
+            _game.GraphicsDevice.Clear(Constants.UI_BACKGROUND);
 
             string header = _game.CurrentSaveLoadMode == BH.SaveLoadMode.Load ? "Load Game" : "Save Game";
             string instructions = _game.CurrentSaveLoadMode == BH.SaveLoadMode.Load
                 ? "Choose a save slot to load your game."
                 : "Choose a save slot to store your game. Existing slots will be overwritten.";
 
-            _game._spriteBatch.DrawString(_game._bitmapFontBig, header, new Vector2(80, 50), Color.Black);
-            _game._spriteBatch.DrawString(_game._bitmapFont, instructions, new Vector2(80, 120), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFontBig, header, new Vector2(80, 50), Constants.UI_TEXT);
+            _game._spriteBatch.DrawString(_game._bitmapFont, instructions, new Vector2(80, 120), Constants.UI_MUTED);
 
             var slotInfos = _game.GetSaveSlotInfosCached();
             for (int i = 0; i < slotInfos.Count; i++)
@@ -103,33 +103,30 @@ namespace BroadenHorizons.Screens
             }
 
             Rectangle cancelButton = GetCancelButtonRect();
-            Color cancelColor = cancelButton.Contains(_game.mousePos) ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor;
-            UIHelpers.DrawRoundedButton(
-                _game._spriteBatch,
-                _game._pixel,
-                cancelButton,
-                "Back",
-                cancelColor,
-                _game._bitmapFont);
+            bool overCancel = cancelButton.Contains(_game.mousePos);
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, cancelButton, "Back",
+                overCancel ? Constants.UI_CARD_HOVER : Constants.UI_CARD, _game._bitmapFont,
+                outlineColor: overCancel ? Constants.UI_SELECTED_BORDER : Constants.UI_BORDER);
 
             string footer = "Press Esc to return.";
             Vector2 footerSize = _game._bitmapFont.MeasureString(footer);
-            _game._spriteBatch.DrawString(_game._bitmapFont, footer, new Vector2((Constants.SCREEN_WIDTH - footerSize.X) / 2, cancelButton.Y + cancelButton.Height + 15), Color.LightGray);
+            _game._spriteBatch.DrawString(_game._bitmapFont, footer, new Vector2((Constants.SCREEN_WIDTH - footerSize.X) / 2, cancelButton.Y + cancelButton.Height + 15), Constants.UI_MUTED);
         }
 
         private void DrawSaveSlot(int slotIndex, BH.SaveSlotInfo slotInfo)
         {
             Rectangle slotRect = GetSlotRect(slotIndex);
-            bool isHovered = slotRect.Contains(_game.mousePos);
-            Color slotColor = isHovered ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor;
+            // An empty slot cannot be loaded, so it does not react to the mouse when loading
+            bool clickable = slotInfo.Exists || _game.CurrentSaveLoadMode == BH.SaveLoadMode.Save;
+            bool isHovered = clickable && slotRect.Contains(_game.mousePos);
 
-            UIHelpers.DrawRoundedButton(
-                _game._spriteBatch,
-                _game._pixel,
-                slotRect,
-                string.Empty,
-                slotColor,
-                _game._bitmapFont);
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, slotRect, string.Empty,
+                isHovered ? Constants.UI_CARD_HOVER : Constants.UI_CARD, _game._bitmapFont,
+                outlineColor: isHovered ? Constants.UI_SELECTED_BORDER : Constants.UI_BORDER);
+
+            // Stripe: green for a saved game, grey for an empty slot
+            Color stripe = slotInfo.Exists ? Constants.DifficultyColors[Difficulty.Easy] : Constants.UI_BORDER;
+            _game._spriteBatch.Draw(_game._pixel, new Rectangle(slotRect.X + 2, slotRect.Y + 8, 6, slotRect.Height - 16), stripe);
 
             string title = slotInfo.Exists
                 ? $"Slot {slotIndex + 1} - Turn {slotInfo.Turn}"
@@ -157,12 +154,12 @@ namespace BroadenHorizons.Screens
             Vector2 datePos = new Vector2(slotRect.X + 20, slotRect.Y + 40);
             Vector2 promptPos = new Vector2(slotRect.X + 20, slotRect.Y + 70);
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, title, titlePos, Color.White);
+            _game._spriteBatch.DrawString(_game._bitmapFont, title, titlePos, slotInfo.Exists ? Constants.UI_TEXT : Constants.UI_MUTED);
             if (!string.IsNullOrEmpty(dateLine))
             {
-                _game._spriteBatch.DrawString(_game._bitmapFont, dateLine, datePos, Color.LightGray);
+                _game._spriteBatch.DrawString(_game._bitmapFont, dateLine, datePos, Constants.UI_TEXT_DIM);
             }
-            _game._spriteBatch.DrawString(_game._bitmapFont, promptLine, promptPos, Color.LightGray);
+            _game._spriteBatch.DrawString(_game._bitmapFont, promptLine, promptPos, Constants.UI_MUTED);
         }
 
         private static Rectangle GetSlotRect(int slotIndex)

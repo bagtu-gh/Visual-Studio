@@ -106,6 +106,10 @@ namespace BroadenHorizons.Screens
             {
                 _game.tooltipText = tt;
             }
+            else if (UIHelpers.GetGalaxyButtonTooltip(_game.mousePos) is string buttonName)
+            {
+                _game.tooltipText = buttonName;
+            }
 
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
@@ -219,7 +223,7 @@ namespace BroadenHorizons.Screens
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
             bool hasTechTreeActions = Tech.HasTechTreeActions(_game.Techs, _game._techManager.GlobalScience);
-            UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions);
+            UIHelpers.DrawGalaxyMapButtons(_game._spriteBatch, _game._pixel, _game._bitmapFont, _game.mousePos, hasTechTreeActions, _game.Textures);
 
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
         }

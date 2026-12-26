@@ -86,9 +86,10 @@ namespace BroadenHorizons
 
         // Top bar layout
         public const int TOP_BAR_HEIGHT = 60;
-        public const int TOP_BAR_BUTTON_WIDTH = 130;
-        public const int TOP_BAR_BUTTON_HEIGHT = 40;
-        public const int TOP_BAR_BUTTON_SPACING = 15;
+        public const int TOP_BAR_BUTTON_WIDTH = 46;
+        public const int TOP_BAR_BUTTON_HEIGHT = 44;
+        public const int TOP_BAR_BUTTON_SPACING = 10;
+        public const int TOP_BAR_ICON_SIZE = 32;
         public const int TOOLTIP_EDGE_THRESHOLD_RIGHT = 150;
         public const int TOOLTIP_EDGE_THRESHOLD_BOTTOM = 120;
         public static readonly Color TOP_BAR_BUTTON_COLOR = Color.Blue;
@@ -121,12 +122,28 @@ namespace BroadenHorizons
         public static readonly Color MenuSelectedColor = Color.DarkGreen;
         public static readonly Color MenuNonSelectedColor = Color.LightSeaGreen;
 
+        // Dark theme of the game options and save/load screens
+        public static readonly Color UI_BACKGROUND = new(13, 19, 36);
+        public static readonly Color UI_CARD = new(24, 32, 54);
+        public static readonly Color UI_CARD_HOVER = new(36, 50, 84);
+        public static readonly Color UI_BORDER = new(56, 70, 104);
+        public static readonly Color UI_SELECTED = new(36, 88, 170);
+        public static readonly Color UI_SELECTED_BORDER = new(130, 196, 255);
+        public static readonly Color UI_TEXT = new(236, 240, 250);
+        public static readonly Color UI_TEXT_DIM = new(190, 200, 225);
+        public static readonly Color UI_MUTED = new(140, 154, 188);
+        public static readonly Color UI_START_BUTTON = new(40, 140, 100);
+        public static readonly IReadOnlyDictionary<Difficulty, Color> DifficultyColors = new Dictionary<Difficulty, Color>
+        {
+            [Difficulty.Easy] = new(70, 200, 140),
+            [Difficulty.Normal] = new(245, 184, 60),
+            [Difficulty.Hard] = new(235, 100, 90)
+        };
+
         // Vertical scroll bars (shared by lists, side menus and dialogs)
         public const int SCROLLBAR_WIDTH = 6;
         public const int SCROLLBAR_MIN_THUMB = 24;
 
-        public const float LIST_ROW_HEIGHT = 48f;
-        public const float LIST_HEADER_HEIGHT = 48f;
 
         // Defaults for planet production
         // Starting values per difficulty: food, materials, science, energy, population, probes

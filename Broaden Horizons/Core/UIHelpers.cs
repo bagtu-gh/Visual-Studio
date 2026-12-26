@@ -23,14 +23,23 @@ namespace BroadenHorizons
         // Created once instead of once per frame wherever a clipped (scissor) batch is needed.
         public static readonly RasterizerState ScissorRasterizerState = new RasterizerState { ScissorTestEnable = true };
 
-        private static readonly string[] GalaxyButtonLabels = ["(L)og", "Sh(i)ps", "(P)lanets", "(T)ech Tree", "(H)elp", "(E)nd Turn"];
+        // Icon buttons, from left to right; the name and shortcut key are shown on mouse over
+        private static readonly (TextureId Icon, string Tooltip)[] GalaxyButtons =
+        [
+            (TextureId.UiLog, "Turn Log (L)"),
+            (TextureId.UiShips, "Ships (I)"),
+            (TextureId.UiPlanets, "Planets (P)"),
+            (TextureId.UiTech, "Tech Tree (T)"),
+            (TextureId.UiHelp, "Help (H)"),
+            (TextureId.UiEndTurn, "End Turn (E)")
+        ];
         private const int EndTurnButtonIndex = 5;
         private static readonly Rectangle[] GalaxyButtonRects = BuildGalaxyButtonRects();
 
         private static Rectangle[] BuildGalaxyButtonRects()
         {
             int y = (Constants.TOP_BAR_HEIGHT - Constants.TOP_BAR_BUTTON_HEIGHT) / 2;
-            var rects = new Rectangle[GalaxyButtonLabels.Length];
+            var rects = new Rectangle[GalaxyButtons.Length];
             for (int i = 0; i < rects.Length; i++)
             {
                 int fromRight = rects.Length - i;
@@ -60,7 +69,19 @@ namespace BroadenHorizons
             }
         }
 
-        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos, bool highlightEndTurn)
+        /// <summary>Name and shortcut of the top bar button under the mouse, or null if there is none.</summary>
+        public static string GetGalaxyButtonTooltip(Vector2 mousePos)
+        {
+            for (int i = 0; i < GalaxyButtonRects.Length; i++)
+            {
+                if (GalaxyButtonRects[i].Contains(mousePos))
+                    return GalaxyButtons[i].Tooltip;
+            }
+            return null;
+        }
+
+        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos, bool highlightEndTurn,
+            Dictionary<TextureId, Texture2D> textures)
         {
             for (int i = 0; i < GalaxyButtonRects.Length; i++)
             {
@@ -72,7 +93,12 @@ namespace BroadenHorizons
                     hover = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR_MSG;
                 }
                 Color buttonColor = GalaxyButtonRects[i].Contains(mousePos) ? hover : normal;
-                DrawRoundedButton(spriteBatch, pixel, GalaxyButtonRects[i], GalaxyButtonLabels[i], buttonColor, font);
+                DrawRoundedButton(spriteBatch, pixel, GalaxyButtonRects[i], "", buttonColor, font);
+
+                Rectangle button = GalaxyButtonRects[i];
+                int size = Constants.TOP_BAR_ICON_SIZE;
+                spriteBatch.Draw(textures[GalaxyButtons[i].Icon],
+                    new Rectangle(button.Center.X - size / 2, button.Center.Y - size / 2, size, size), Color.White);
             }
         }
 

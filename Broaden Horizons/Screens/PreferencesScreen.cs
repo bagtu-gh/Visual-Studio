@@ -123,64 +123,51 @@ namespace BroadenHorizons.Screens
                 _game.Settings = previous;
         }
 
+        private void DrawOption(Rectangle rect, string label, bool selected) =>
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, rect, label,
+                selected ? Constants.UI_SELECTED : Constants.UI_CARD, _game._bitmapFont,
+                textColor: selected ? Constants.UI_TEXT : Constants.UI_TEXT_DIM,
+                outlineColor: selected ? Constants.UI_SELECTED_BORDER : Constants.UI_BORDER);
+
         public void Draw(GameTime gameTime)
         {
             string title = "PREFERENCES";
-            _game.GraphicsDevice.Clear(Constants.BACKGROUND_COLOR);
+            _game.GraphicsDevice.Clear(Constants.UI_BACKGROUND);
             Vector2 titleSize = _game._bitmapFontBig.MeasureString(title);
-            _game._spriteBatch.DrawString(_game._bitmapFontBig, title, new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, 50), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFontBig, title, new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, 50), Constants.UI_TEXT);
 
             string planetLabel = "Number of Planets";
-            _game._spriteBatch.DrawString(_game._bitmapFont, planetLabel, new Vector2(LEFT_MARGIN, 130), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFont, planetLabel, new Vector2(LEFT_MARGIN, 130), Constants.UI_MUTED);
 
             for (int i = 0; i < _planetOptions.Length; i++)
             {
                 string label = _planetOptions[i].ToString();
                 var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                 bool selected = _pending.NumberOfPlanets == _planetOptions[i];
-                UIHelpers.DrawRoundedButton(
-                    _game._spriteBatch,
-                    _game._pixel,
-                    rect,
-                    label,
-                    selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
-                    _game._bitmapFont,
-                    selected
-                );
+                DrawOption(rect, label, selected);
             }
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, 130), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, 130), Constants.UI_MUTED);
             for (int i = 0; i < _mapSizeOptions.Length; i++)
             {
                 bool selected = _pending.MapSize == _mapSizeOptions[i];
-                UIHelpers.DrawRoundedButton(
-                    _game._spriteBatch,
-                    _game._pixel,
-                    GetMapSizeButtonBounds(i),
-                    _mapSizeOptions[i].ToString(),
-                    selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
-                    _game._bitmapFont,
-                    selected
-                );
+                DrawOption(GetMapSizeButtonBounds(i), _mapSizeOptions[i].ToString(), selected);
             }
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Difficulty", new Vector2(LEFT_MARGIN, 280), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Difficulty", new Vector2(LEFT_MARGIN, 280), Constants.UI_MUTED);
             for (int i = 0; i < _difficultyOptions.Length; i++)
             {
                 Difficulty difficulty = _difficultyOptions[i];
                 DifficultyProfile profile = Constants.DifficultyProfiles[difficulty];
                 Rectangle rect = GetDifficultyCardBounds(i);
                 bool selected = _pending.Difficulty == difficulty;
-                Color cardTextColor = selected ? Color.White : Color.DarkSlateGray;
-                UIHelpers.DrawRoundedButton(
-                    _game._spriteBatch,
-                    _game._pixel,
-                    rect,
-                    string.Empty,
-                    selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
-                    _game._bitmapFont,
-                    selected
-                );
+                Color accent = Constants.DifficultyColors[difficulty];
+                Color cardTextColor = selected ? Constants.UI_TEXT : Constants.UI_TEXT_DIM;
+                // Each difficulty has its color; the chosen card is tinted with it
+                Color fill = Color.Lerp(Constants.UI_CARD, accent, selected ? 0.20f : 0.05f);
+                Color border = selected ? accent : Color.Lerp(Constants.UI_CARD, accent, 0.45f);
+                UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, rect, string.Empty, fill, _game._bitmapFont, outlineColor: border);
+                _game._spriteBatch.Draw(_game._pixel, new Rectangle(rect.X + 8, rect.Y + 2, rect.Width - 16, 6), accent);
 
                 string difficultyTitle = difficulty.ToString().ToUpperInvariant();
                 Vector2 difficultyTitleSize = _game._bitmapFontBig.MeasureString(difficultyTitle);
@@ -188,7 +175,7 @@ namespace BroadenHorizons.Screens
                     _game._bitmapFontBig,
                     difficultyTitle,
                     new Vector2(rect.X + (rect.Width - difficultyTitleSize.X) / 2, rect.Y),
-                    cardTextColor);
+                    accent);
 
                 int leftColumnX = rect.X + 22;
                 int rightColumnX = rect.X + rect.Width / 2;
@@ -209,32 +196,18 @@ namespace BroadenHorizons.Screens
             }
 
             string eventLabel = "Event System";
-            _game._spriteBatch.DrawString(_game._bitmapFont, eventLabel, new Vector2(LEFT_MARGIN, EVENT_LABEL_Y), Color.Black);
+            _game._spriteBatch.DrawString(_game._bitmapFont, eventLabel, new Vector2(LEFT_MARGIN, EVENT_LABEL_Y), Constants.UI_MUTED);
             for (int i = 0; i < _eventOptions.Length; i++)
             {
                 string label = _eventOptions[i] ? "On" : "Off";
                 var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                 bool selected = _pending.EventsEnabled == _eventOptions[i];
-                UIHelpers.DrawRoundedButton(
-                    _game._spriteBatch,
-                    _game._pixel,
-                    rect,
-                    label,
-                    selected ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor,
-                    _game._bitmapFont,
-                    selected
-                );
+                DrawOption(rect, label, selected);
             }
 
             var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-            UIHelpers.DrawRoundedButton(
-                _game._spriteBatch,
-                _game._pixel,
-                startGameButton,
-                "Start Game",
-                Color.DarkSlateGray,
-                _game._bitmapFont
-            );
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, startGameButton, "Start Game", Constants.UI_START_BUTTON,
+                _game._bitmapFont, outlineColor: Constants.UI_TEXT);
         }
     }
 }

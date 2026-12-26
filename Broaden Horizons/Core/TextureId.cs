@@ -59,7 +59,14 @@ namespace BroadenHorizons
         WindFarm = 81,
         HydroelectricDam = 82,
         SolarPlant = 83,
-        GeothermalPlant = 84
+        GeothermalPlant = 84,
+        // Top bar buttons
+        UiLog = 90,
+        UiShips = 91,
+        UiPlanets = 92,
+        UiTech = 93,
+        UiHelp = 94,
+        UiEndTurn = 95
     }
 
     public sealed class TextureIdJsonConverter : JsonConverter<TextureId>

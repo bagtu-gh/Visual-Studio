@@ -237,6 +237,12 @@ namespace BroadenHorizons
                 Textures[id] = Content.Load<Texture2D>($"images/{id}");
             }
 
+            // Top bar button icons: each file is named after its TextureId
+            for (TextureId id = TextureId.UiLog; id <= TextureId.UiEndTurn; id++)
+            {
+                Textures[id] = Content.Load<Texture2D>($"images/{id}");
+            }
+
             // Load ship textures
             Textures.Add(TextureId.Probe, Content.Load<Texture2D>("images/Probe")); // Explorer ship
             Textures.Add(TextureId.ColonyShip, Content.Load<Texture2D>("images/ColonyShip")); // Colony ship
