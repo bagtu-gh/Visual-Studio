@@ -44,7 +44,7 @@ namespace BroadenHorizons
         public const int HEX_SIZE = 115;
 
         // Region tiles are drawn slightly smaller than their cell, which leaves a gap between neighbours
-        public const float HEX_TILE_SCALE = 0.97f;
+        public const float HEX_TILE_SCALE = 0.99f;
         public const int HEX_BORDER_WIDTH = 3;
         public static readonly Color HEX_BORDER_COLOR = new(14, 18, 32);
 
