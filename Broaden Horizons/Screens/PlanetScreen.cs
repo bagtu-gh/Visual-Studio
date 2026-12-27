@@ -107,6 +107,10 @@ namespace BroadenHorizons.Screens
                     {
                         _game.tooltipText = _game._productionManager.GetRegTooltip(_game.CurrentPlanet, clickedReg);
                     }
+
+                    string recruitInfo = GetRecruitTooltip(mouse);
+                    if (recruitInfo != null)
+                        _game.tooltipText = recruitInfo;
                 }
 
                 if (keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape))
@@ -165,6 +169,23 @@ namespace BroadenHorizons.Screens
             {
                 _interaction.OnRegionAreaClicked();
             }
+        }
+
+        // What the unit or ship under the mouse in the recruit menu does, or null
+        private string GetRecruitTooltip(MouseState mouse)
+        {
+            if (_game.Planets[_game.CurrentPlanet].Status != PlanetStatus.Owned ||
+                mouse.X < Constants.RECRUIT_MENU_X || mouse.Y < Constants.UNIT_MENU_START_Y)
+                return null;
+
+            // Same row order as drawing and clicking: units first, then ships
+            int row = (int)((mouse.Y - Constants.UNIT_MENU_START_Y + _recruitMenuScroll) / Constants.UNIT_MENU_ROW_HEIGHT);
+            var units = UnitManager.GetAvailableUnitTypes(_game.Techs);
+            if (row < units.Count)
+                return UnitInfo.Describe(_game.UnitTypes[units[row]]);
+
+            var ships = _game._shipManager.GetAvailableShipTypes();
+            return row - units.Count < ships.Count ? UnitInfo.Describe(_game.Ships[ships[row - units.Count]]) : null;
         }
 
         public string GetPopulationTooltip(int planetIndex)
