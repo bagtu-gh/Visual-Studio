@@ -11,7 +11,7 @@ namespace BroadenHorizons
         [
             //  name              food  mat.  energy  turns  points  tech
             new("Grand Monument", 1500, 1500,    500,    10,    500,    3),   // Construction Techniques
-            new("Space Elevator", 3000, 4500,   1500,    15,   1200,   15),   // Freight Logistics
+            new("Space Elevator", 4500, 3000,   1500,    15,   1200,   15),   // Freight Logistics
             new("Genesis Ark",    8000, 6000,   4000,    20,   2500,   23)    // Orbital Habitats
         ];
 
