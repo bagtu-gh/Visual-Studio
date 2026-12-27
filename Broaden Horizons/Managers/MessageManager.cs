@@ -150,7 +150,8 @@ namespace BroadenHorizons
             for (int i = 0; i < options.Count; i++)
             {
                 char letter = (char)('A' + i);
-                string prefix = selectionSelectability[i] ? letter.ToString() : "(-)";
+                // Only the first 26 options have a letter; the rest are chosen with a click
+                string prefix = !selectionSelectability[i] ? "(-)" : i < 26 ? letter.ToString() : "*";
                 messageText += $"{prefix}: {options[i]}\n";
             }
 

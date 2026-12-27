@@ -24,7 +24,7 @@ Controls (other screens)
 - Planet: click the icon of a unit or ship to give it orders; Tab shows or hides region numbers; Escape returns to the galaxy map
 - Tech Tree: A/D or Left/Right scroll the tree sideways; Escape goes back
 - Mouse wheel: scrolls the lists, the menus on the planet screen, dialogs and this guide (Up/Down also work, except in the planet menus)
-- Dialogs: Y or Enter confirm, N or Escape cancel, Enter or Escape close a notice; in selection lists press the letter shown or click an option
+- Dialogs: Y or Enter confirm, N or Escape cancel, Enter or Escape close a notice; in selection lists press the letter shown or click an option (* = click only)
 - Hover the numbers in the top bar to see where each resource comes from (per planet on the map, per source on a planet)
 - Hover a region on the planet screen, or a technology in the Tech Tree, for details
 
@@ -35,7 +35,8 @@ Main menu, saving and loading
 - Saves and the turn log are stored in your user data folder (on Windows: %LOCALAPPDATA%\BroadenHorizons).
 
 New game settings
-- Number of planets: 15, 20 (default), 30 or 40.
+- Planet density: Sparse, Normal (default) or Dense. The number of planets depends on the map size:
+  Small 12/18/26, Medium 18/28/40, Large 25/40/55, Huge 35/55/75.
 - Map size: Small, Medium (default), Large or Huge. On larger maps planets are further apart, so trips take longer and cost more Energy.
 - Difficulty (default Normal) sets what your home planet starts with:
   * Easy:   12 Food, 10 Materials, 6 Science, 15 Energy, 90 population, 2 Probes

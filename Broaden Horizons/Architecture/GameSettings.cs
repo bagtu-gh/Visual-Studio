@@ -15,6 +15,13 @@ namespace BroadenHorizons
         Huge
     }
 
+    public enum PlanetDensity
+    {
+        Sparse,
+        Normal,
+        Dense
+    }
+
     public readonly record struct DifficultyProfile(
         int InitialFood,
         int InitialMaterials,
@@ -29,9 +36,13 @@ namespace BroadenHorizons
     /// </summary>
     public sealed class GameSettings
     {
-        public const int DefaultNumberOfPlanets = 20;
+        public const int DefaultNumberOfPlanets = 28; // Medium map, Normal density
 
+        /// <summary>Planets of the current game. A new game takes it from <see cref="PlanetsForDensity"/>.</summary>
         public int NumberOfPlanets { get; set; } = DefaultNumberOfPlanets;
+
+        public PlanetDensity Density { get; set; } = PlanetDensity.Normal;
+        public int PlanetsForDensity => Constants.PlanetCounts[MapSize][(int)Density];
         public bool EventsEnabled { get; set; } = true;
         public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 

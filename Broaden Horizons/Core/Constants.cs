@@ -20,7 +20,19 @@ namespace BroadenHorizons
                 [MapSize.Large] = (3200, 1800),
                 [MapSize.Huge] = (3840, 2160)
             };
-        public const int MIN_PLANET_DISTANCE = 150;
+        // Number of planets for each map size: Sparse, Normal, Dense
+        public static readonly IReadOnlyDictionary<MapSize, int[]> PlanetCounts = new Dictionary<MapSize, int[]>
+        {
+            [MapSize.Small] = [12, 18, 26],
+            [MapSize.Medium] = [18, 28, 40],
+            [MapSize.Large] = [25, 40, 55],
+            [MapSize.Huge] = [35, 55, 75]
+        };
+
+        // Minimum distance between planets = factor * side of the square of map that each planet gets.
+        // Higher values spread them more evenly; above 0.75 they may not all fit.
+        public const double PLANET_SPACING_FACTOR = 0.7;
+        public const int MAP_EDGE_MARGIN = 100;
         public const int TERRAFORMER_TEMP_CHANGE = 1;
         public const int POPULATION_FOOD_CONSUMPTION = 75;
 

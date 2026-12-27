@@ -19,6 +19,7 @@ namespace BroadenHorizons
             public int SaveVersion { get; set; } = CurrentSaveVersion;
             public DateTime SavedAtUtc { get; set; } = DateTime.UtcNow;
             public int NumPlanets { get; set; }
+            public PlanetDensity Density { get; set; } = PlanetDensity.Normal;
             public MapSize MapSize { get; set; } = MapSize.Medium;
 
             public bool? EventsEnabled { get; set; }
@@ -236,6 +237,7 @@ namespace BroadenHorizons
                 SaveVersion = CurrentSaveVersion,
                 SavedAtUtc = DateTime.UtcNow,
                 NumPlanets = Settings.NumberOfPlanets,
+                Density = Settings.Density,
                 MapSize = Settings.MapSize,
 
                 // UI / selection
@@ -305,6 +307,7 @@ namespace BroadenHorizons
                 throw new InvalidDataException("The save contains a ship that refers to a planet that does not exist.");
 
             Settings.NumberOfPlanets = savedPlanetCount;
+            Settings.Density = state.Density;
             Settings.MapSize = state.MapSize;
             if (state.EventsEnabled.HasValue) Settings.EventsEnabled = state.EventsEnabled.Value;
 

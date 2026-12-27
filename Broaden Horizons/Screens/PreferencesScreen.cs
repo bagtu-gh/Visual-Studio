@@ -9,12 +9,12 @@ namespace BroadenHorizons.Screens
     public class PreferencesScreen
     {
         private readonly BH _game;
-        private readonly int[] _planetOptions = [15, 20, 30, 40];
+        private readonly PlanetDensity[] _densityOptions = [PlanetDensity.Sparse, PlanetDensity.Normal, PlanetDensity.Dense];
         private readonly bool[] _eventOptions = [true, false];
         private readonly Difficulty[] _difficultyOptions = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
         private readonly MapSize[] _mapSizeOptions = [MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge];
         private const int LEFT_MARGIN = 120;
-        private const int MAP_SIZE_X = 820;                 // map size buttons share the row with the planet buttons
+        private const int MAP_SIZE_X = 820;                 // map size buttons share the row with the density buttons
         private const int BUTTON_WIDTH = 150;
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
@@ -48,12 +48,12 @@ namespace BroadenHorizons.Screens
 
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
-                for (int i = 0; i < _planetOptions.Length; i++)
+                for (int i = 0; i < _densityOptions.Length; i++)
                 {
                     var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
                     if (rect.Contains(mouse.Position))
                     {
-                        _pending.NumberOfPlanets = _planetOptions[i];
+                        _pending.Density = _densityOptions[i];
                         return;
                     }
                 }
@@ -149,15 +149,13 @@ namespace BroadenHorizons.Screens
             Vector2 titleSize = _game._bitmapFontBig.MeasureString(title);
             _game._spriteBatch.DrawString(_game._bitmapFontBig, title, new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, 50), Constants.UI_TEXT);
 
-            string planetLabel = "Number of Planets";
-            _game._spriteBatch.DrawString(_game._bitmapFont, planetLabel, new Vector2(LEFT_MARGIN, 130), Constants.UI_MUTED);
+            string densityLabel = $"Planet Density ({_pending.PlanetsForDensity} planets)";
+            _game._spriteBatch.DrawString(_game._bitmapFont, densityLabel, new Vector2(LEFT_MARGIN, 130), Constants.UI_MUTED);
 
-            for (int i = 0; i < _planetOptions.Length; i++)
+            for (int i = 0; i < _densityOptions.Length; i++)
             {
-                string label = _planetOptions[i].ToString();
                 var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-                bool selected = _pending.NumberOfPlanets == _planetOptions[i];
-                DrawOption(rect, label, selected);
+                DrawOption(rect, _densityOptions[i].ToString(), _pending.Density == _densityOptions[i]);
             }
 
             _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, 130), Constants.UI_MUTED);

@@ -12,8 +12,12 @@ namespace BroadenHorizons
         /// <summary>
         /// Generates planet positions using Poisson-like sampling to ensure minimum spacing.
         /// </summary>
-        public static List<Vector2> GenerateSpacedPoints(int width, int height, int minDist, int numPoints, int maxAttempts, Random rand)
+        public static List<Vector2> GenerateSpacedPoints(int width, int height, int numPoints, int maxAttempts, Random rand)
         {
+            int margin = Constants.MAP_EDGE_MARGIN;
+            // The separation adapts to the room there is, so planets spread evenly on every map size
+            int minDist = (int)(Constants.PLANET_SPACING_FACTOR *
+                                Math.Sqrt((double)(width - 2 * margin) * (height - 2 * margin) / numPoints));
             List<Vector2> points = new List<Vector2>();
 
             while (points.Count < numPoints)
@@ -22,8 +26,8 @@ namespace BroadenHorizons
                 for (int attempt = 0; attempt < maxAttempts; attempt++)
                 {
                     var candidate = new Vector2(
-                        rand.Next(minDist, width - minDist),
-                        rand.Next(minDist, height - minDist)
+                        rand.Next(margin, width - margin),
+                        rand.Next(margin, height - margin)
                     );
                     bool valid = true;
                     foreach (var p in points)

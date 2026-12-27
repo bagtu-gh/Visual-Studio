@@ -386,13 +386,15 @@ namespace BroadenHorizons
         /// </summary>
         internal bool NewGame()
         {
+            Settings.NumberOfPlanets = Settings.PlanetsForDensity;
+
             // Placement is random and can occasionally fail: retry a few times before giving up.
             List<Vector2> points = null;
             for (int attempt = 0; attempt < 25; attempt++)
             {
                 points = PlanetGenerator.GenerateSpacedPoints(
                     Settings.MapWidth, Settings.MapHeight,
-                    Constants.MIN_PLANET_DISTANCE, Settings.NumberOfPlanets,
+                    Settings.NumberOfPlanets,
                     Constants.MAX_PLANET_ATTEMPTS, Rand);
                 if (points.Count == Settings.NumberOfPlanets)
                     break;
@@ -402,7 +404,7 @@ namespace BroadenHorizons
             {
                 Debug.WriteLine($"Only {points?.Count ?? 0} planets were generated (out of {Settings.NumberOfPlanets}).");
                 _messageManager.Show(
-                    $"Could not place all {Settings.NumberOfPlanets} planets. Try choosing fewer planets.",
+                    $"Could not place all {Settings.NumberOfPlanets} planets. Try a lower planet density.",
                     MessageType.Info,
                     null,
                     "GALAXY GENERATION FAILED");
