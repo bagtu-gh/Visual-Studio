@@ -35,19 +35,27 @@ Main menu, saving and loading
 - Saves and the turn log are stored in your user data folder (on Windows: %LOCALAPPDATA%\BroadenHorizons).
 
 New game settings
-- Number of planets: 15, 20 (default), 25 or 30.
+- Number of planets: 15, 20 (default), 30 or 40.
 - Map size: Small, Medium (default), Large or Huge. On larger maps planets are further apart, so trips take longer and cost more Energy.
 - Difficulty (default Normal) sets what your home planet starts with:
   * Easy:   12 Food, 10 Materials, 6 Science, 15 Energy, 90 population, 2 Probes
   * Normal:  8 Food,  4 Materials, 2 Science,  6 Energy, 75 population, 1 Probe
   * Hard:    6 Food,  2 Materials, 0 Science,  4 Energy, 65 population, no Probes
 - Events are enabled by default and can be turned off.
+- Turn limit: 100, 150 (default) or 200.
 - These options only take effect when you press Start Game; leaving the screen with Escape changes nothing.
 
 Starting world
 - Your home planet is owned, temperate, and has 22 to 36 regions around a populated City in the centre.
 - You start with one idle Explorer, plus the Probes given by the difficulty.
 - Other planets have 12 to 36 regions and begin unexplored.
+
+Score and victory
+- Reach the target score before the turns run out. Target for 150 turns: Easy 2000, Normal 2500, Hard 3000 (100 turns x0.65, 200 turns x1.35).
+- Points count what you have now: colonized planet 100, explored planet 10, explored region 2, improvement 15 (+5 with a worker),
+  technology 20 per column of the tree, 1 per 10 population.
+- Winning early adds 10 points per turn left. You lose if the turns run out or your population dies out. You can keep playing afterwards.
+- Hover the turn and score in the top bar to see the breakdown.
 
 The turn
 - Ending the turn applies, in this order: production and population growth, research, finished orders and ship arrivals, random events,

@@ -92,8 +92,9 @@ namespace BroadenHorizons
         public const int TOP_BAR_ICON_SIZE = 32;
         public const int TOOLTIP_EDGE_THRESHOLD_RIGHT = 150;
         public const int TOOLTIP_EDGE_THRESHOLD_BOTTOM = 120;
-        public static readonly Color TOP_BAR_BUTTON_COLOR = Color.Blue;
-        public static readonly Color TOP_BAR_BUTTON_HIGHLIGHT_COLOR = Color.DarkBlue;
+        public static readonly Color TOP_BAR_COLOR = new(30, 40, 66);   // the same on every screen
+        public static readonly Color TOP_BAR_BUTTON_COLOR = new(36, 88, 170);
+        public static readonly Color TOP_BAR_BUTTON_HIGHLIGHT_COLOR = new(58, 118, 205);
         public static readonly Color TOP_BAR_BUTTON_COLOR_MSG = Color.Red;
         public static readonly Color TOP_BAR_BUTTON_HIGHLIGHT_COLOR_MSG = Color.MediumVioletRed;
         public const int PLANET_TOP_BAR_IMGTEXT_PAD = 10;

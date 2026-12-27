@@ -249,7 +249,11 @@ namespace BroadenHorizons
             Textures.Add(TextureId.Freighter, Content.Load<Texture2D>("images/Freighter")); // Freighter
             Textures.Add(TextureId.Terraformer, Content.Load<Texture2D>("images/Farmer")); // Terraformer
 
-            _topBar = new TopBarRenderer(_bitmapFont, Textures, _pixel);
+            _topBar = new TopBarRenderer(_bitmapFont, Textures, _pixel)
+            {
+                StatusLabel = BuildStatusLabel,
+                StatusTooltip = BuildScoreTooltip
+            };
         }
 
         protected override void UnloadContent()
@@ -415,6 +419,8 @@ namespace BroadenHorizons
             // Reset UI/runtime flags
             State.Turn = 1;
             State.NextId = 0;
+            State.Result = GameResult.None;
+            State.FinalScore = 0;
             _planetScreen.ResetSelection();
             ScrollOffset = Vector2.Zero;
             GalaxyZoom = 1f;

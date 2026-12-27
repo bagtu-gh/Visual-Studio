@@ -39,6 +39,7 @@ namespace BroadenHorizons.Screens
         public void SyncFromSettings()
         {
             _pending = _game.Settings.Clone();
+            if (_pending.TurnLimit <= 0) _pending.TurnLimit = ScoreRules.DEFAULT_TURN_LIMIT;
         }
 
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
@@ -62,6 +63,15 @@ namespace BroadenHorizons.Screens
                     if (GetMapSizeButtonBounds(i).Contains(mouse.Position))
                     {
                         _pending.MapSize = _mapSizeOptions[i];
+                        return;
+                    }
+                }
+
+                for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
+                {
+                    if (GetTurnLimitButtonBounds(i).Contains(mouse.Position))
+                    {
+                        _pending.TurnLimit = ScoreRules.TurnLimits[i];
                         return;
                     }
                 }
@@ -101,6 +111,9 @@ namespace BroadenHorizons.Screens
 
         private static Rectangle GetMapSizeButtonBounds(int index) =>
             new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        private static Rectangle GetTurnLimitButtonBounds(int index) =>
+            new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
 
         private Rectangle GetDifficultyCardBounds(int index)
         {
@@ -204,6 +217,14 @@ namespace BroadenHorizons.Screens
                 bool selected = _pending.EventsEnabled == _eventOptions[i];
                 DrawOption(rect, label, selected);
             }
+
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Turn Limit", new Vector2(MAP_SIZE_X, EVENT_LABEL_Y), Constants.UI_MUTED);
+            for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
+                DrawOption(GetTurnLimitButtonBounds(i), ScoreRules.TurnLimits[i].ToString(), _pending.TurnLimit == ScoreRules.TurnLimits[i]);
+
+            string goal = $"Goal: reach {ScoreRules.TargetScore(_pending.Difficulty, _pending.TurnLimit)} points in {_pending.TurnLimit} turns";
+            float goalWidth = _game._bitmapFont.MeasureString(goal).Width;
+            _game._spriteBatch.DrawString(_game._bitmapFont, goal, new Vector2((int)(Constants.SCREEN_WIDTH - goalWidth) / 2, 705), Constants.UI_TEXT);
 
             var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
             UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, startGameButton, "Start Game", Constants.UI_START_BUTTON,

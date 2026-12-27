@@ -33,9 +33,47 @@ namespace BroadenHorizons
 
             string summaryText = BuildSummaryText(summary);
 
-            _session.Services.Messages.Show(summaryText, MessageType.Info, null, "END TURN SUMMARY");
+            Action<bool> afterSummary = null;
+            string logText = summaryText;
+            if (EvaluateGame() is { } ending)
+            {
+                // The result is shown in its own dialog once the summary is closed
+                afterSummary = _ => _session.Services.Messages.Show(ending.Message, MessageType.Info, null, ending.Title);
+                logText = $"{ending.Message}\n\n{summaryText}";
+            }
 
-            LogTurnToFile(summaryText);
+            _session.Services.Messages.Show(summaryText, MessageType.Info, afterSummary, "END TURN SUMMARY");
+
+            LogTurnToFile(logText);
+        }
+
+        /// <summary>Checks for victory or defeat at the end of the turn. Returns null while the game goes on.</summary>
+        private (string Title, string Message)? EvaluateGame()
+        {
+            GameSettings settings = _session.Settings;
+            RuntimeState state = _session.State;
+            if (settings.TurnLimit <= 0 || state.Result != GameResult.None) return null;
+
+            int turnsPlayed = state.Turn - 1;
+            ScoreBreakdown score = ScoreBreakdown.Calculate(_session.World.Planets, _session.World.Technologies);
+            int target = ScoreRules.TargetScore(settings.Difficulty, settings.TurnLimit);
+            bool extinct = !_session.World.Planets.Any(p => p.Status == PlanetStatus.Owned && p.Population > 0);
+
+            if (!extinct && score.Total >= target)
+            {
+                int bonus = Math.Max(0, settings.TurnLimit - turnsPlayed) * ScoreRules.BONUS_PER_TURN_LEFT;
+                state.Result = GameResult.Victory;
+                state.FinalScore = score.Total + bonus;
+                return ("VICTORY", $"You reached {score.Total} of {target} points in {turnsPlayed} turns!\n\n" +
+                    $"{score.Describe()}\nTurn bonus: {bonus}\n\nFinal score: {state.FinalScore}\nYou can keep playing.");
+            }
+
+            if (!extinct && turnsPlayed < settings.TurnLimit) return null;
+
+            state.Result = GameResult.Defeat;
+            state.FinalScore = score.Total;
+            string reason = extinct ? "Your population has died out." : $"The {settings.TurnLimit} turns are over.";
+            return ("DEFEAT", $"{reason}\n\n{score.Describe()}\n\nFinal score: {score.Total} of {target}\nYou can keep playing.");
         }
 
         private void ResetRecruitmentFlags()

@@ -37,6 +37,9 @@ namespace BroadenHorizons
 
         public MapSize MapSize { get; set; } = MapSize.Medium;
 
+        /// <summary>Turns available to reach the target score; 0 means no limit (games saved before scoring).</summary>
+        public int TurnLimit { get; set; } = ScoreRules.DEFAULT_TURN_LIMIT;
+
         // Galaxy map size in world units, independent of the window size
         public int MapWidth => Constants.MapDimensions[MapSize].Width;
         public int MapHeight => Constants.MapDimensions[MapSize].Height;

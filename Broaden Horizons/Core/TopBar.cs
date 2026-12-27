@@ -22,6 +22,15 @@ namespace BroadenHorizons
         private const TextureId TEX_SCI = TextureId.Science;
         private const TextureId TEX_ENE = TextureId.Energy;
 
+        /// <summary>Text at the left of the bar, given the turn and whether there is little room.</summary>
+        public Func<int, bool, string> StatusLabel { get; init; }
+
+        /// <summary>Tooltip of that text.</summary>
+        public Func<string> StatusTooltip { get; init; }
+
+        private string GetStatusLabel(TopBarMode mode, int turn) =>
+            StatusLabel?.Invoke(turn, mode == TopBarMode.Planet) ?? $"TURN: {turn}";
+
         public enum TopBarMode
         {
             Global,
@@ -78,17 +87,18 @@ namespace BroadenHorizons
             int planetIndex = -1,
             Color? background = null)
         {
-            var bg = background ?? Color.DarkGray;
+            var bg = background ?? Constants.TOP_BAR_COLOR;
 
             // Background bar
             sb.Draw(_pixel, new Rectangle(0, 0, Constants.SCREEN_WIDTH, Constants.TOP_BAR_HEIGHT), bg);
 
             // Left: "TURN: X"
             float textTopPad = (Constants.TOP_BAR_HEIGHT - _font.MeasureString("A").Height) / 2f;
-            sb.DrawString(_font, $"TURN: {turn}",
+            string status = GetStatusLabel(mode, turn);
+            sb.DrawString(_font, status,
                 new Vector2(Constants.PLANET_TOP_BAR_LEFT_PAD, textTopPad), Color.White);
 
-            float startX = _font.MeasureString($"TURN: {turn}").Width
+            float startX = _font.MeasureString(status).Width
                             + Constants.PLANET_TOP_BAR_LEFT_PAD
                             + Constants.PLANET_TOP_BAR_TEXT_DIST;
             float currentX = startX;
@@ -165,6 +175,14 @@ namespace BroadenHorizons
             tooltipText = "";
             tooltipPos = Vector2.Zero;
 
+            float statusWidth = Constants.PLANET_TOP_BAR_LEFT_PAD + _font.MeasureString(GetStatusLabel(mode, turn)).Width;
+            if (StatusTooltip != null && new Rectangle(0, 0, (int)statusWidth, Constants.TOP_BAR_HEIGHT).Contains(mousePos))
+            {
+                tooltipText = StatusTooltip();
+                tooltipPos = mousePos + new Vector2(20, 20);
+                return true;
+            }
+
             var (rects, populationRect) = GetTopBarRects(mode, turn, globalScience, planets, calcResourceTurn, planetIndex);
 
             foreach (var (_, resourceType) in ResourceIcons)
@@ -218,7 +236,7 @@ namespace BroadenHorizons
             float textTopPad = (Constants.TOP_BAR_HEIGHT - _font.MeasureString("A").Height) / 2f;
 
             // starting X after "TURN: X"
-            float startX = _font.MeasureString($"TURN: {turn}").Width
+            float startX = _font.MeasureString(GetStatusLabel(mode, turn)).Width
                             + Constants.PLANET_TOP_BAR_LEFT_PAD
                             + Constants.PLANET_TOP_BAR_TEXT_DIST;
 

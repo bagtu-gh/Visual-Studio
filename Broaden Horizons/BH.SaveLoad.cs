@@ -34,6 +34,9 @@ namespace BroadenHorizons
             public Planet[] Planets;
             public List<Unit> Units { get; set; }
             public int NextID { get; set; } = 0;
+            public int TurnLimit { get; set; }
+            public GameResult Result { get; set; }
+            public int FinalScore { get; set; }
             public List<TurnAction> TurnActions;
             public RegionData[] RegionDatas;
             public List<RegionBonus> RegionBonusTypes;
@@ -244,6 +247,9 @@ namespace BroadenHorizons
                 Planets = Planets,
                 Units = _unitManager._units,
                 NextID = State.NextId,
+                TurnLimit = Settings.TurnLimit,
+                Result = State.Result,
+                FinalScore = State.FinalScore,
                 TurnActions = new List<TurnAction>(TurnActions ?? new List<TurnAction>()),
                 RegionDatas = RegionDatas,
                 RegionBonusTypes = new List<RegionBonus>(_regionBonusManager.RegionBonusTypes ?? new List<RegionBonus>()),
@@ -376,6 +382,9 @@ namespace BroadenHorizons
             _shipManager.SetShipsAndId(state.Ships);
             _unitManager.SetUnitsAndId(state.Units);
             State.NextId = state.NextID;
+            Settings.TurnLimit = state.TurnLimit;
+            State.Result = state.Result;
+            State.FinalScore = state.FinalScore;
 
             // 9) Zoom is not saved: start at 100% and clamp scroll offsets
             GalaxyZoom = 1f;
