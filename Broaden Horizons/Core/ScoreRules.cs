@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace BroadenHorizons
 {
     /// <summary>Every number of the score and victory system, gathered here so it can be tuned.</summary>
@@ -24,9 +21,9 @@ namespace BroadenHorizons
         // Target score for a 150 turn game
         public static readonly IReadOnlyDictionary<Difficulty, int> TargetByDifficulty = new Dictionary<Difficulty, int>
         {
-            [Difficulty.Easy] = 2000,
-            [Difficulty.Normal] = 2500,
-            [Difficulty.Hard] = 3000
+            [Difficulty.Easy] = 3500,
+            [Difficulty.Normal] = 5000,
+            [Difficulty.Hard] = 8000
         };
 
         // The target is multiplied by this factor for each turn limit
