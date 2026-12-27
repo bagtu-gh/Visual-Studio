@@ -40,7 +40,7 @@ namespace BroadenHorizons
         internal PlanetActions _planetActions;
         internal Vector2 ScrollOffset = Vector2.Zero;
         internal float GalaxyZoom = 1f;
-        public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen }
+        public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen, Megaprojects }
         public enum SaveLoadMode { Load, Save }
         internal GameState CurrentState = GameState.MainMenu;
         private GameState _lastUpdateState = GameState.MainMenu;
@@ -144,6 +144,7 @@ namespace BroadenHorizons
         internal ShipListScreen _shipListScreen;
         internal PreferencesScreen _preferencesScreen;
         internal SaveLoadScreen _saveLoadScreen;
+        internal MegaprojectScreen _megaprojectScreen;
         internal Dictionary<int, Vector2> _planetNameSizeCache = new Dictionary<int, Vector2>();
 
         public BH()
@@ -165,6 +166,7 @@ namespace BroadenHorizons
             _shipListScreen = new ShipListScreen(this);
             _preferencesScreen = new PreferencesScreen(this);
             _saveLoadScreen = new SaveLoadScreen(this);
+            _megaprojectScreen = new MegaprojectScreen(this);
             _messageManager = new MessageManager(this);
             _endTurnManager = new EndTurnManager(() => Session);
             _eventManager = new EventManager(() => Session, Rand, GameData.GameEvents);
@@ -232,7 +234,7 @@ namespace BroadenHorizons
             }
 
             // Top bar button icons: each file is named after its TextureId
-            for (TextureId id = TextureId.UiLog; id <= TextureId.UiEndTurn; id++)
+            for (TextureId id = TextureId.UiLog; id <= TextureId.UiProjects; id++)
             {
                 Textures[id] = Content.Load<Texture2D>($"images/{id}");
             }
@@ -415,6 +417,7 @@ namespace BroadenHorizons
             State.NextId = 0;
             State.Result = GameResult.None;
             State.FinalScore = 0;
+            State.SetProjects(-1, null, null);
             _planetScreen.ResetSelection();
             ScrollOffset = Vector2.Zero;
             GalaxyZoom = 1f;
@@ -542,6 +545,10 @@ namespace BroadenHorizons
                     {
                         _saveLoadScreen.Update(gameTime, keyboard, mouse);
                     }
+                    else if (CurrentState == GameState.Megaprojects)
+                    {
+                        _megaprojectScreen.Update(gameTime, keyboard, mouse);
+                    }
                 }
 
                 _prevKeyboard = keyboard;
@@ -604,6 +611,10 @@ namespace BroadenHorizons
             else if (CurrentState == GameState.SaveLoadScreen)
             {
                 _saveLoadScreen.Draw(gameTime);
+            }
+            else if (CurrentState == GameState.Megaprojects)
+            {
+                _megaprojectScreen.Draw(gameTime);
             }
             _messageManager.Draw(_spriteBatch, _pixel, _bitmapFontMessages, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT, graphicsDevice: GraphicsDevice);
             _spriteBatch.End();

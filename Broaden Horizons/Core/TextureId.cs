@@ -66,7 +66,8 @@ namespace BroadenHorizons
         UiPlanets = 92,
         UiTech = 93,
         UiHelp = 94,
-        UiEndTurn = 95
+        UiEndTurn = 95,
+        UiProjects = 96
     }
 
     public sealed class TextureIdJsonConverter : JsonConverter<TextureId>

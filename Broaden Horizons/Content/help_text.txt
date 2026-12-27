@@ -54,8 +54,14 @@ Score and victory
 - Reach the target score before the turns run out. Target for 150 turns: Easy 2000, Normal 2500, Hard 3000 (100 turns x0.65, 200 turns x1.35).
 - Points count what you have now: colonized planet 100, explored planet 10, explored region 2, improvement 15 (+5 with a worker),
   technology 20 per column of the tree, 1 per 10 population.
-- Winning early adds 10 points per turn left. You lose if the turns run out or your population dies out. You can keep playing afterwards.
 - Hover the turn and score in the top bar to see the breakdown.
+
+Megaprojects (M on the galaxy map)
+- Huge works that turn surplus into points: Grand Monument (500), Space Elevator (1200) and Genesis Ark (2500).
+- M or its button opens the Megaprojects screen; Escape or M closes it. Start, stop and resume are confirmed first.
+- One at a time. At the end of each turn it takes an instalment from your planets; each planet keeps 100 Food, 200 Materials and
+  40 Energy. The turn summary says what was taken and from where. What has been paid is kept when you stop.
+- Hover a unit or ship in the recruit menu of a planet to see what it does.
 
 The turn
 - Ending the turn applies, in this order: production and population growth, research, finished orders and ship arrivals, random events,

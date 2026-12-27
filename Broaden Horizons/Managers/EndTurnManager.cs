@@ -30,6 +30,7 @@ namespace BroadenHorizons
                 _session.Services.Events.TryTriggerEvent(summary);
 
             ProcessShortages(summary);
+            MegaprojectManager.ProcessTurn(_session, summary);
             CheckRegionsPopulation(summary);
 
             return summary;
@@ -62,17 +63,16 @@ namespace BroadenHorizons
             if (settings.TurnLimit <= 0 || state.Result != GameResult.None) return null;
 
             int turnsPlayed = state.Turn - 1;
-            ScoreBreakdown score = ScoreBreakdown.Calculate(_session.World.Planets, _session.World.Technologies);
+            ScoreBreakdown score = ScoreBreakdown.Calculate(_session.World.Planets, _session.World.Technologies, _session.State);
             int target = ScoreRules.TargetScore(settings.Difficulty, settings.TurnLimit);
             bool extinct = !_session.World.Planets.Any(p => p.Status == PlanetStatus.Owned && p.Population > 0);
 
             if (!extinct && score.Total >= target)
             {
-                int bonus = Math.Max(0, settings.TurnLimit - turnsPlayed) * ScoreRules.BONUS_PER_TURN_LEFT;
                 state.Result = GameResult.Victory;
-                state.FinalScore = score.Total + bonus;
+                state.FinalScore = score.Total;
                 return ("VICTORY", $"You reached {score.Total} of {target} points in {turnsPlayed} turns!\n\n" +
-                    $"{score.Describe()}\nTurn bonus: {bonus}\n\nFinal score: {state.FinalScore}\nYou can keep playing.");
+                    $"{score.Describe()}\n\nFinal score: {score.Total}\nYou can keep playing.");
             }
 
             if (!extinct && turnsPlayed < settings.TurnLimit) return null;

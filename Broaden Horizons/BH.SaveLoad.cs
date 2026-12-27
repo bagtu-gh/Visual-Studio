@@ -37,6 +37,9 @@ namespace BroadenHorizons
             public int TurnLimit { get; set; }
             public GameResult Result { get; set; }
             public int FinalScore { get; set; }
+            public int ActiveProject { get; set; } = -1;
+            public int[][] ProjectPaid { get; set; }
+            public bool[] ProjectDone { get; set; }
             public List<TurnAction> TurnActions;
             public RegionData[] RegionDatas;
             public List<RegionBonus> RegionBonusTypes;
@@ -250,6 +253,9 @@ namespace BroadenHorizons
                 TurnLimit = Settings.TurnLimit,
                 Result = State.Result,
                 FinalScore = State.FinalScore,
+                ActiveProject = State.ActiveProject,
+                ProjectPaid = State.ProjectPaid,
+                ProjectDone = State.ProjectDone,
                 TurnActions = new List<TurnAction>(TurnActions ?? new List<TurnAction>()),
                 RegionDatas = RegionDatas,
                 RegionBonusTypes = new List<RegionBonus>(_regionBonusManager.RegionBonusTypes ?? new List<RegionBonus>()),
@@ -385,6 +391,7 @@ namespace BroadenHorizons
             Settings.TurnLimit = state.TurnLimit;
             State.Result = state.Result;
             State.FinalScore = state.FinalScore;
+            State.SetProjects(state.ActiveProject, state.ProjectPaid, state.ProjectDone);
 
             // 9) Zoom is not saved: start at 100% and clamp scroll offsets
             GalaxyZoom = 1f;

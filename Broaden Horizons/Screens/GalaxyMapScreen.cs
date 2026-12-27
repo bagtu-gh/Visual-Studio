@@ -87,6 +87,11 @@ namespace BroadenHorizons.Screens
                 _game.CurrentState = BH.GameState.TechTree;
             }
 
+            if (keyboard.IsKeyDown(Keys.M) && !_game.WasKeyDown(Keys.M))
+            {
+                _game.ShowMegaprojects();
+            }
+
             if (keyboard.IsKeyDown(Keys.H) && !_game.WasKeyDown(Keys.H))
             {
                 _game._messageManager.Show(Constants.HELP_TEXT, MessageType.Help, null, "HELP");
@@ -134,6 +139,7 @@ namespace BroadenHorizons.Screens
                         _game.PrevState = _game.CurrentState;
                         _game.CurrentState = BH.GameState.ShipList;
                     },
+                    _game.ShowMegaprojects,
                     _game.Techs,
                     _game._techManager.GlobalScience
                 );

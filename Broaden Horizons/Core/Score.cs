@@ -16,9 +16,10 @@ namespace BroadenHorizons
         int Regions,
         int Improvements,
         int Technologies,
-        int Population)
+        int Population,
+        int Megaprojects)
     {
-        public int Total => OwnedPlanets + ExploredPlanets + Regions + Improvements + Technologies + Population;
+        public int Total => OwnedPlanets + ExploredPlanets + Regions + Improvements + Technologies + Population + Megaprojects;
 
         public string Describe() =>
             $"Colonized planets: {OwnedPlanets}\n" +
@@ -26,10 +27,11 @@ namespace BroadenHorizons
             $"Explored regions: {Regions}\n" +
             $"Improvements: {Improvements}\n" +
             $"Technologies: {Technologies}\n" +
-            $"Population: {Population}";
+            $"Population: {Population}\n" +
+            $"Megaprojects: {Megaprojects}";
 
         /// <summary>Scores what the empire has right now, so losing something also loses its points.</summary>
-        public static ScoreBreakdown Calculate(Planet[] planets, IEnumerable<Tech> techs)
+        public static ScoreBreakdown Calculate(Planet[] planets, IEnumerable<Tech> techs, RuntimeState state)
         {
             int owned = 0, explored = 0, regions = 0, improvements = 0, colonists = 0;
 
@@ -60,7 +62,8 @@ namespace BroadenHorizons
                 .Where(t => t.IsResearched)
                 .Sum(t => (int)t.GridPosition.X * ScoreRules.TECH_PER_COLUMN);
 
-            return new ScoreBreakdown(owned, explored, regions, improvements, technologies, colonists / ScoreRules.COLONISTS_PER_POINT);
+            return new ScoreBreakdown(owned, explored, regions, improvements, technologies, colonists / ScoreRules.COLONISTS_PER_POINT,
+                MegaprojectManager.Points(state));
         }
     }
 }

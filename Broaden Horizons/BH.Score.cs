@@ -9,7 +9,7 @@ namespace BroadenHorizons
             string turnText = running ? $"TURN: {turn}/{Settings.TurnLimit}" : $"TURN: {turn}";
             if (compact) return turnText; // the planet screen has no room for the score
 
-            int score = ScoreBreakdown.Calculate(Planets, Techs).Total;
+            int score = ScoreBreakdown.Calculate(Planets, Techs, State).Total;
             string scoreText = State.Result switch
             {
                 GameResult.Victory => $"SCORE: {State.FinalScore} (WON)",
@@ -21,12 +21,14 @@ namespace BroadenHorizons
 
         private string BuildScoreTooltip()
         {
-            ScoreBreakdown score = ScoreBreakdown.Calculate(Planets, Techs);
-            string goal = State.Result == GameResult.None && Settings.TurnLimit > 0
-                ? $"\nGoal: {ScoreRules.TargetScore(Settings.Difficulty, Settings.TurnLimit)} points by turn {Settings.TurnLimit}" +
-                  $"\nVictory bonus: {ScoreRules.BONUS_PER_TURN_LEFT} points per turn left"
+            ScoreBreakdown score = ScoreBreakdown.Calculate(Planets, Techs, State);
+            string project = State.ActiveProject >= 0
+                ? $"\nBuilding {MegaprojectRules.All[State.ActiveProject].Name}: {MegaprojectManager.PercentDone(State, State.ActiveProject)}%"
                 : "";
-            return $"Current score: {score.Total}\n{score.Describe()}{goal}";
+            string goal = State.Result == GameResult.None && Settings.TurnLimit > 0
+                ? $"\nGoal: {ScoreRules.TargetScore(Settings.Difficulty, Settings.TurnLimit)} points by turn {Settings.TurnLimit}"
+                : "";
+            return $"Current score: {score.Total}\n{score.Describe()}{project}{goal}";
         }
     }
 }

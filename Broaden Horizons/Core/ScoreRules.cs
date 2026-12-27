@@ -13,7 +13,6 @@ namespace BroadenHorizons
         public const int COLONISTS_PER_POINT = 10;
 
         // Victory
-        public const int BONUS_PER_TURN_LEFT = 10;
         public static readonly int[] TurnLimits = [100, 150, 200];
         public const int DEFAULT_TURN_LIMIT = 150;
         private const int TargetRounding = 50;

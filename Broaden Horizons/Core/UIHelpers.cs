@@ -30,10 +30,11 @@ namespace BroadenHorizons
             (TextureId.UiShips, "Ships (I)"),
             (TextureId.UiPlanets, "Planets (P)"),
             (TextureId.UiTech, "Tech Tree (T)"),
+            (TextureId.UiProjects, "Megaprojects (M)"),
             (TextureId.UiHelp, "Help (H)"),
             (TextureId.UiEndTurn, "End Turn (E)")
         ];
-        private const int EndTurnButtonIndex = 5;
+        private const int EndTurnButtonIndex = 6;
         private static readonly Rectangle[] GalaxyButtonRects = BuildGalaxyButtonRects();
 
         private static Rectangle[] BuildGalaxyButtonRects()
@@ -102,7 +103,7 @@ namespace BroadenHorizons
             }
         }
 
-        public static void UpdateGalaxyMapButtons(GameTime gameTime, MouseState mouse, MouseState prevMouse, MessageManager messageManager, Action<GameTime> endTurnAction, Action switchToTechTree, Action switchToPlanetList, Action switchToShipsList, List<Tech> techs, int globalScience)
+        public static void UpdateGalaxyMapButtons(GameTime gameTime, MouseState mouse, MouseState prevMouse, MessageManager messageManager, Action<GameTime> endTurnAction, Action switchToTechTree, Action switchToPlanetList, Action switchToShipsList, Action showProjects, List<Tech> techs, int globalScience)
         {
             if (mouse.LeftButton != ButtonState.Pressed || prevMouse.LeftButton != ButtonState.Released) return;
 
@@ -117,7 +118,8 @@ namespace BroadenHorizons
                     case 1: switchToShipsList?.Invoke(); break;
                     case 2: switchToPlanetList?.Invoke(); break;
                     case 3: switchToTechTree?.Invoke(); break;
-                    case 4: messageManager.Show(Constants.HELP_TEXT, MessageType.Help, null, "HELP"); break;
+                    case 4: showProjects?.Invoke(); break;
+                    case 5: messageManager.Show(Constants.HELP_TEXT, MessageType.Help, null, "HELP"); break;
                     case EndTurnButtonIndex: RequestEndTurn(messageManager, endTurnAction, techs, globalScience, gameTime); break;
                 }
                 break;

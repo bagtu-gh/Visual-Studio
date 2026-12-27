@@ -11,7 +11,7 @@ namespace BroadenHorizons
     public sealed record SimulationSample(
         int Turn, int Planets, int Population, int Food, int Materials, int Energy,
         int FoodPerTurn, int MaterialsPerTurn, int SciencePerTurn, int EnergyPerTurn,
-        int Improvements, int Technologies, int Score);
+        int Improvements, int Technologies, int Score, int Megaprojects);
 
     public sealed class SimulationReport
     {
@@ -23,9 +23,9 @@ namespace BroadenHorizons
 
         public void SaveCsv(string path)
         {
-            var csv = new StringBuilder("turn;planets;population;food;materials;energy;food_turn;materials_turn;science_turn;energy_turn;improvements;technologies;score\n");
+            var csv = new StringBuilder("turn;planets;population;food;materials;energy;food_turn;materials_turn;science_turn;energy_turn;improvements;technologies;score;megaprojects\n");
             foreach (SimulationSample s in Samples)
-                csv.AppendLine($"{s.Turn};{s.Planets};{s.Population};{s.Food};{s.Materials};{s.Energy};{s.FoodPerTurn};{s.MaterialsPerTurn};{s.SciencePerTurn};{s.EnergyPerTurn};{s.Improvements};{s.Technologies};{s.Score}");
+                csv.AppendLine($"{s.Turn};{s.Planets};{s.Population};{s.Food};{s.Materials};{s.Energy};{s.FoodPerTurn};{s.MaterialsPerTurn};{s.SciencePerTurn};{s.EnergyPerTurn};{s.Improvements};{s.Technologies};{s.Score};{s.Megaprojects}");
 
             try
             {
@@ -47,7 +47,7 @@ namespace BroadenHorizons
 
             foreach (SimulationSample s in Samples.Where(s => s.Turn % ReportStep == 0 || s == Samples[^1]))
             {
-                sb.AppendLine($"Turn {s.Turn}: score {s.Score} | planets {s.Planets} | population {s.Population} | improvements {s.Improvements} | techs {s.Technologies}");
+                sb.AppendLine($"Turn {s.Turn}: score {s.Score} | planets {s.Planets} | population {s.Population} | improvements {s.Improvements} | techs {s.Technologies} | megaprojects {s.Megaprojects}");
                 sb.AppendLine($"    Food {s.Food} ({s.FoodPerTurn:+0;-0;0}) | Materials {s.Materials} ({s.MaterialsPerTurn:+0;-0;0}) | Energy {s.Energy} ({s.EnergyPerTurn:+0;-0;0}) | Science ({s.SciencePerTurn:+0;-0;0})");
             }
 
@@ -147,7 +147,8 @@ namespace BroadenHorizons
                 PerTurn(ResourceType.Energy),
                 owned.Sum(p => p.Improvements.Count(i => i >= 0)),
                 Game.World.Technologies.Count(t => t.IsResearched),
-                ScoreBreakdown.Calculate(Game.World.Planets, Game.World.Technologies).Total);
+                ScoreBreakdown.Calculate(Game.World.Planets, Game.World.Technologies, Game.State).Total,
+                Game.State.ProjectDone.Count(done => done));
         }
 
         // ---------------------------------------------------------------- Planning
@@ -155,6 +156,7 @@ namespace BroadenHorizons
         private void PlanTurn()
         {
             StartResearchIfNeeded();
+            StartProjectIfAffordable();
 
             for (int i = 0; i < Game.World.Planets.Length; i++)
             {
@@ -186,6 +188,23 @@ namespace BroadenHorizons
 
             Game.Services.Technology.HandleTechClick(chosen.ID);
             Game.Services.Messages.Dismiss(true); // answer "yes" to the confirmation
+        }
+
+        // Starts the next megaproject once half of its food and materials are already in store
+        private void StartProjectIfAffordable()
+        {
+            if (Game.State.ActiveProject >= 0) return;
+
+            var owned = Game.World.Planets.Where(p => p.Status == PlanetStatus.Owned).ToList();
+            for (int i = 0; i < MegaprojectRules.All.Count; i++)
+            {
+                Megaproject project = MegaprojectRules.All[i];
+                if (Game.State.ProjectDone[i] || !MegaprojectManager.IsUnlocked(Game.World.Technologies, i)) continue;
+                if (owned.Sum(p => p.Food) < project.Food / 2 || owned.Sum(p => p.Mat) < project.Materials / 2) return;
+
+                Game.State.ActiveProject = i;
+                return;
+            }
         }
 
         private bool IsResearched(int techId) => techId < 0 || Game.World.Technologies[techId].IsResearched;
