@@ -244,6 +244,26 @@ namespace BroadenHorizons
             }
         ];
 
+        public static readonly IReadOnlyList<RegionBonus> RegionBonusTypes =
+        [
+            // Common bonuses (high probability)
+            new RegionBonus { Name = "Mineral Vein", AllowedHabitats = [HabitatTypeEnum.Mountains, HabitatTypeEnum.Valley], BonusType = ResourceType.Materials, BaseBonus = 1, RarityWeight = 80, TextureId = TextureId.MineralVein },
+            new RegionBonus { Name = "Fertile Soil", AllowedHabitats = [HabitatTypeEnum.Prairie, HabitatTypeEnum.Valley, HabitatTypeEnum.Forest], BonusType = ResourceType.Food, BaseBonus = 1, RarityWeight = 75, TextureId = TextureId.FertileSoil },
+            new RegionBonus { Name = "Crystal Deposits", AllowedHabitats = [HabitatTypeEnum.Mountains, HabitatTypeEnum.Desert], BonusType = ResourceType.Science, BaseBonus = 1, RarityWeight = 70, TextureId = TextureId.CrystalDeposits },
+
+            // Medium rarity
+            new RegionBonus { Name = "Iron Ore", AllowedHabitats = [HabitatTypeEnum.Mountains, HabitatTypeEnum.Volcano], BonusType = ResourceType.Materials, BaseBonus = 2, RarityWeight = 50, TextureId = TextureId.IronOre },
+            new RegionBonus { Name = "Ancient Settlement", AllowedHabitats = [HabitatTypeEnum.Ruins], BonusType = ResourceType.Science, BaseBonus = 2, RarityWeight = 45, TextureId = TextureId.AncientSettlement },
+            new RegionBonus { Name = "High-Class Timber", AllowedHabitats = [HabitatTypeEnum.Forest, HabitatTypeEnum.Valley], BonusType = ResourceType.Materials, BaseBonus = 2, RarityWeight = 60, TextureId = TextureId.HighClassTimber },
+
+            // Rare bonuses (low probability, high bonus)
+            new RegionBonus { Name = "Gold Vein", AllowedHabitats = [HabitatTypeEnum.Mountains, HabitatTypeEnum.Desert], BonusType = ResourceType.Materials, BaseBonus = 3, RarityWeight = 20, TextureId = TextureId.GoldVein },
+            new RegionBonus { Name = "Exotic Flora", AllowedHabitats = [HabitatTypeEnum.Forest, HabitatTypeEnum.Valley], BonusType = ResourceType.Food, BaseBonus = 2, RarityWeight = 30, TextureId = TextureId.ExoticFlora },
+            new RegionBonus { Name = "Quantum Crystals", AllowedHabitats = [HabitatTypeEnum.Arctic, HabitatTypeEnum.Ruins], BonusType = ResourceType.Science, BaseBonus = 3, RarityWeight = 15, TextureId = TextureId.QuantumCrystals },
+            new RegionBonus { Name = "Geothermal Vents", AllowedHabitats = [HabitatTypeEnum.Volcano], BonusType = ResourceType.Energy, BaseBonus = 2, RarityWeight = 25, TextureId = TextureId.GeothermalVents },
+            new RegionBonus { Name = "Gems", AllowedHabitats = [HabitatTypeEnum.Volcano, HabitatTypeEnum.Ruins], BonusType = ResourceType.Materials, BaseBonus = 3, RarityWeight = 8, TextureId = TextureId.Gems }
+        ];
+
         public static void AssignTechPositions()
         {
             int boxDistance = (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT - Constants.TECH_TREE_LEGEND_HEIGHT) / ((int)Technologies.Max(tech => tech.GridPosition.Y) + 2); // Distance between boxes

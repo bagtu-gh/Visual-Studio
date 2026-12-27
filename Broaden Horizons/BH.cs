@@ -216,16 +216,18 @@ namespace BroadenHorizons
             Textures[TextureId.Builder] = Content.Load<Texture2D>("images/Builder");
             Textures[TextureId.Engineer] = Content.Load<Texture2D>("images/Engineer");
 
-            // Region bonus icons, in TextureId order (Resource1 to Resource11)
-            string[] bonusImages =
-            [
-                "BonusMineralVein", "BonusFertileSoil", "BonusCrystalDeposits", "BonusIronOre", "BonusAncientSettlement",
-                "BonusTimber", "BonusGoldVein", "BonusExoticFlora", "BonusQuantumCrystals", "BonusGeothermalVents", "BonusGems"
-            ];
-            for (int i = 0; i < bonusImages.Length; i++)
-            {
-                Textures[TextureId.Resource1 + i] = Content.Load<Texture2D>($"images/{bonusImages[i]}");
-            }
+            // Region bonus icons
+            Textures[TextureId.MineralVein] = Content.Load<Texture2D>("images/BonusMineralVein");
+            Textures[TextureId.FertileSoil] = Content.Load<Texture2D>("images/BonusFertileSoil");
+            Textures[TextureId.CrystalDeposits] = Content.Load<Texture2D>("images/BonusCrystalDeposits");
+            Textures[TextureId.IronOre] = Content.Load<Texture2D>("images/BonusIronOre");
+            Textures[TextureId.AncientSettlement] = Content.Load<Texture2D>("images/BonusAncientSettlement");
+            Textures[TextureId.HighClassTimber] = Content.Load<Texture2D>("images/BonusTimber");
+            Textures[TextureId.GoldVein] = Content.Load<Texture2D>("images/BonusGoldVein");
+            Textures[TextureId.ExoticFlora] = Content.Load<Texture2D>("images/BonusExoticFlora");
+            Textures[TextureId.QuantumCrystals] = Content.Load<Texture2D>("images/BonusQuantumCrystals");
+            Textures[TextureId.GeothermalVents] = Content.Load<Texture2D>("images/BonusGeothermalVents");
+            Textures[TextureId.Gems] = Content.Load<Texture2D>("images/BonusGems");
 
             // Planet improvement icons: each file is named after its TextureId
             for (TextureId id = TextureId.UrbanDevelopment; id <= TextureId.GeothermalPlant; id++)
@@ -339,8 +341,6 @@ namespace BroadenHorizons
             // Initialize basic structures (habitats, units, improvements, etc.)
             InitializeBasicData();
 
-            // Initialize region bonuses through RegionBonusManager
-            _regionBonusManager.InitializeRegionBonuses();
 
             PlanetNames.AddRange(GameData.PlanetNames);
 

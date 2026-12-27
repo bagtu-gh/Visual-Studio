@@ -43,7 +43,6 @@ namespace BroadenHorizons
             public bool[] ProjectDone { get; set; }
             public List<TurnAction> TurnActions;
             public RegionData[] RegionDatas;
-            public List<RegionBonus> RegionBonusTypes;
             public string TurnLogText { get; set; } = string.Empty;
 
             // Tech tree
@@ -260,7 +259,6 @@ namespace BroadenHorizons
                 ProjectDone = State.ProjectDone,
                 TurnActions = new List<TurnAction>(TurnActions ?? new List<TurnAction>()),
                 RegionDatas = RegionDatas,
-                RegionBonusTypes = new List<RegionBonus>(_regionBonusManager.RegionBonusTypes ?? new List<RegionBonus>()),
                 TurnLogText = File.Exists(Constants.TURN_LOG_FILE) ? File.ReadAllText(Constants.TURN_LOG_FILE) : string.Empty,
 
                 // Tech
@@ -330,18 +328,7 @@ namespace BroadenHorizons
                 Array.Copy(GameData.NeighborsData, Neighbors, GameData.NeighborsData.Length);
             }
 
-            // 5) Region Bonuses (after Planets restored)
-            if (state.RegionBonusTypes != null && state.RegionBonusTypes.Count > 0)
-            {
-                _regionBonusManager.RegionBonusTypes.Clear();
-                _regionBonusManager.RegionBonusTypes.AddRange(state.RegionBonusTypes);
-            }
-            else
-            {
-                _regionBonusManager.InitializeRegionBonuses();
-            }
-
-            // 6) UI/Runtime state
+            // 5) UI/Runtime state
             State.Turn = state.Turn;
             ScrollOffset = state.ScrollOffset;
             PosX = state.PosX;
