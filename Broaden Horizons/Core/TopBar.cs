@@ -31,6 +31,10 @@ namespace BroadenHorizons
         private string GetStatusLabel(TopBarMode mode, int turn) =>
             StatusLabel?.Invoke(turn, mode == TopBarMode.Planet) ?? $"TURN: {turn}";
 
+        private static string GetPopulationText(Planet planet, int foodDelta) =>
+            $"POP: {Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned)}/{planet.Population} " +
+            $"({Functions.GetPopModifier(planet, foodDelta)}) - Max: {Functions.GetMaxPopulation(planet)}";
+
         public enum TopBarMode
         {
             Global,
@@ -139,7 +143,7 @@ namespace BroadenHorizons
                 sb.DrawString(_font, tempText, new Vector2(tempX, tempY), Color.White);
 
                 // Prepare and draw the population text
-                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, PopulationAllocationType.Assigned)}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food))})";
+                string popText = GetPopulationText(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food));
                 float popTextWidth = _font.MeasureString(popText).Width;
                 float popX = tempX - Constants.PLANET_TOP_BAR_TEXT_DIST - popTextWidth;
                 float popY = tempY;
@@ -268,7 +272,7 @@ namespace BroadenHorizons
                 var dataList = Functions.GetTemperatureRangeData(currentPlanet.Temperature);
 
                 string sizeText = $"SIZE: {currentPlanet.Dimens}";
-                string popText = $"POP: {Functions.GetPlanetPopulation(currentPlanet, PopulationAllocationType.Assigned)}/{currentPlanet.Population} ({Functions.GetPopModifier(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food))})";
+                string popText = GetPopulationText(currentPlanet, calcResourceTurn(planetIndex, ResourceType.Food));
                 string tempText = $"TEMP: {currentPlanet.Temperature} ({dataList.Name})";
                 float sizeTextWidth = _font.MeasureString(sizeText).Width;
                 float sizeX = Constants.SCREEN_WIDTH - Constants.PLANET_TOP_BAR_TEXT_DIST - sizeTextWidth;

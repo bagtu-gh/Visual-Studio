@@ -155,9 +155,12 @@ namespace BroadenHorizons.Screens
                 DrawResource(TextureId.Energy, 1010, card, planet.Energy, production.Energy);
                 ListUI.DrawText(_game, _game._bitmapFont, Functions.GetSignedValue(production.Science), 1150, middle, ListUI.Cyan);
 
+                int assigned = Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned);
                 int capacity = Functions.GetMaxPopulation(planet);
-                ListUI.DrawText(_game, _game._bitmapFont, $"{planet.Population} / {capacity}", 1250, upper, ListUI.Text);
-                ListUI.DrawBar(_game, 1250, lower - 3, 150, planet.Population / (float)Math.Max(1, capacity), ListUI.Green);
+                string populationText = $"{assigned}/{planet.Population} " +
+                    $"({Functions.GetPopModifier(planet, production.Food)}) - Max: {capacity}";
+                ListUI.DrawText(_game, _game._bitmapFontTooltip, populationText, 1250, upper, ListUI.Text);
+                DrawPopulationBar(1250, lower - 3, assigned, planet.Population, capacity);
             }
             else
             {
@@ -182,6 +185,18 @@ namespace BroadenHorizons.Screens
             ListUI.DrawText(_game, _game._bitmapFont, stored.ToString(), x + 40, card.Y + 28, ListUI.Text);
             Color color = change > 0 ? ListUI.Green : change < 0 ? ListUI.Red : ListUI.Muted;
             ListUI.DrawText(_game, _game._bitmapFontTooltip, Functions.GetSignedValue(change), x + 40, card.Y + 56, color);
+        }
+
+        private void DrawPopulationBar(int x, int y, int assigned, int population, int capacity)
+        {
+            const int width = 150;
+            int safeCapacity = Math.Max(1, capacity);
+            int assignedPopulation = Math.Max(0, Math.Min(assigned, Math.Min(population, capacity)));
+            int assignedWidth = (int)(width * assignedPopulation / (float)safeCapacity);
+
+            ListUI.DrawBar(_game, x, y, width, population / (float)safeCapacity, ListUI.Orange);
+            if (assignedWidth > 0)
+                _game._spriteBatch.Draw(_game._pixel, new Rectangle(x, y, assignedWidth, 6), ListUI.Cyan);
         }
 
         private void Missing(int x, int centreY) =>

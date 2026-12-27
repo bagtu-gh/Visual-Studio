@@ -222,9 +222,7 @@ namespace BroadenHorizons.Screens
             tooltipLines.Add($"Food consumption: -{foodConsumption} food ({Constants.POPULATION_FOOD_CONSUMPTION} pop per food)");
             tooltipLines.Add($"Growth: {Constants.GROWTH_PER_SURPLUS_FOOD} per surplus food x {dataList.PopulationModifier:P0} (temperature)");
 
-            // The limit goes at the top so that a long region list cannot hide it
-            tooltipLines.Insert(0, $"Max population: {Functions.GetMaxPopulation(planet)} " +
-                $"({Functions.GetExploredRegionCount(planet)} explored regions, {dataList.CapacityModifier:P0} for temperature)\n" +
+            tooltipLines.Insert(0,
                 $"Specialists: {planet.Specialists.Sum()} ({planet.Specialists.Sum() * Constants.SPECIALIST_POP} colonists)");
 
             return string.Join("\n", tooltipLines);
