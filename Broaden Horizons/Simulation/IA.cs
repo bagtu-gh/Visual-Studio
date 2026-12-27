@@ -1,927 +1,484 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.Xna.Framework;
 
 namespace BroadenHorizons
 {
-    public class SimulationReport
+    /// <summary>State of the empire at the end of a simulated turn.</summary>
+    public sealed record SimulationSample(
+        int Turn, int Planets, int Population, int Food, int Materials, int Energy,
+        int FoodPerTurn, int MaterialsPerTurn, int SciencePerTurn, int EnergyPerTurn,
+        int Improvements, int Technologies, int Score);
+
+    public sealed class SimulationReport
     {
-        public int StartTurn { get; set; }
-        public int EndTurn { get; set; }
-        public int OwnedPlanets { get; set; }
-        public int ExploredPlanets { get; set; }
-        public int TotalPopulation { get; set; }
-        public int TotalFood { get; set; }
-        public int TotalMaterials { get; set; }
-        public int TotalEnergy { get; set; }
-        public int GlobalScience { get; set; }
-        public List<string> Log { get; } = [];
+        private const int ReportStep = 10;
+
+        public Difficulty Difficulty { get; init; }
+        public List<SimulationSample> Samples { get; } = [];
+        public string CsvPath { get; private set; }
+
+        public void SaveCsv(string path)
+        {
+            var csv = new StringBuilder("turn;planets;population;food;materials;energy;food_turn;materials_turn;science_turn;energy_turn;improvements;technologies;score\n");
+            foreach (SimulationSample s in Samples)
+                csv.AppendLine($"{s.Turn};{s.Planets};{s.Population};{s.Food};{s.Materials};{s.Energy};{s.FoodPerTurn};{s.MaterialsPerTurn};{s.SciencePerTurn};{s.EnergyPerTurn};{s.Improvements};{s.Technologies};{s.Score}");
+
+            try
+            {
+                File.WriteAllText(path, csv.ToString());
+                CsvPath = path;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                CsvPath = null; // the report on screen is still available
+            }
+        }
 
         public override string ToString()
         {
             var sb = new StringBuilder();
-            sb.AppendLine($"Simulation turns {StartTurn} -> {EndTurn}");
-            sb.AppendLine($"Owned: {OwnedPlanets} | Explored: {ExploredPlanets} | Population: {TotalPopulation}");
-            sb.AppendLine($"Food: {TotalFood} | Materials: {TotalMaterials} | Energy: {TotalEnergy} | Science: {GlobalScience}");
+            sb.AppendLine($"AI SIMULATION: {Samples.Count} turns, {Difficulty}");
+            sb.AppendLine("Stored resources, with production per turn in brackets");
+            sb.AppendLine();
 
-            if (Log.Count > 0)
+            foreach (SimulationSample s in Samples.Where(s => s.Turn % ReportStep == 0 || s == Samples[^1]))
             {
-                sb.AppendLine();
-                sb.AppendLine("Recent AI actions:");
-                foreach (string line in Log)
-                    sb.AppendLine(line);
+                sb.AppendLine($"Turn {s.Turn}: score {s.Score} | planets {s.Planets} | population {s.Population} | improvements {s.Improvements} | techs {s.Technologies}");
+                sb.AppendLine($"    Food {s.Food} ({s.FoodPerTurn:+0;-0;0}) | Materials {s.Materials} ({s.MaterialsPerTurn:+0;-0;0}) | Energy {s.Energy} ({s.EnergyPerTurn:+0;-0;0}) | Science ({s.SciencePerTurn:+0;-0;0})");
             }
 
-            return sb.ToString();
+            sb.AppendLine();
+            sb.AppendLine("Victory targets for this difficulty:");
+            foreach (int limit in ScoreRules.TurnLimits)
+            {
+                int target = ScoreRules.TargetScore(Difficulty, limit);
+                SimulationSample reached = Samples.FirstOrDefault(s => s.Score >= target);
+                string result = reached != null ? $"reached at turn {reached.Turn}"
+                    : $"not reached in {Samples.Count} turns";
+                sb.AppendLine($"    {limit} turn game, {target} points: {result}");
+            }
+
+            if (CsvPath != null)
+            {
+                sb.AppendLine();
+                sb.AppendLine("Every turn saved in:");
+                sb.AppendLine(CsvPath);
+            }
+
+            return sb.ToString().TrimEnd();
         }
     }
 
-    public class AdvancedAISimulator
+    /// <summary>
+    /// Developer tool that plays a new game by itself. It only issues the orders a player can give and resolves turns with the
+    /// real rules, so the figures follow any change in the game. It does not use freighters or terraformers.
+    /// </summary>
+    public sealed class AdvancedAISimulator
     {
-        private const int FoodReserve = 20;
-        private const int EnergyReserve = 12;
-        private const int MaterialReserve = 30;
+        private const int FoodSurplusWanted = 4;
+        private const int EnergyReserve = 20;
+        private const int MaxProbes = 3;
+
+        // Expansion first, then production, then whatever is cheapest
+        private static readonly int[] ResearchOrder = [0, 3, 13, 9, 1, 2, 4, 17, 5, 18, 14, 8, 19, 6, 15, 22, 16, 23];
 
         private readonly ISimulationContext _context;
+        private readonly PlanetActions _actions;
         private GameSession Game => _context.Session;
-        private readonly Random _rand;
-        private readonly bool _writeConsole;
-        private SimulationReport _report;
-        private bool _techResearchedThisTurn;
 
-        public AdvancedAISimulator(ISimulationContext context, int? seed = null, bool writeConsole = true)
+        public AdvancedAISimulator(ISimulationContext context)
         {
             _context = context ?? throw new ArgumentNullException(nameof(context));
-            _rand = seed.HasValue ? new Random(seed.Value) : new Random();
-            _writeConsole = writeConsole;
+            _actions = new PlanetActions(() => _context.Session);
         }
 
+        /// <summary>Starts a new game with the current settings and plays it for the given number of turns.</summary>
         public SimulationReport RunSimulation(int turns)
         {
             if (turns <= 0)
                 throw new ArgumentOutOfRangeException(nameof(turns), "Simulation must run for at least one turn.");
 
-            EnsurePlayableGame();
+            _context.ResetForSimulation();
+            Game.Services.Messages?.Dismiss();
 
-            _report = new SimulationReport { StartTurn = Game.State.Turn };
-            Log("=== AI SIMULATION START ===");
+            // No victory or defeat while simulating: the report says when each target would have been reached
+            int turnLimit = Game.Settings.TurnLimit;
+            Game.Settings.TurnLimit = 0;
 
-            for (int i = 0; i < turns; i++)
+            var report = new SimulationReport { Difficulty = Game.Settings.Difficulty };
+            try
             {
-                PlanTurn();
-                ProcessTurn();
-                CaptureStats();
+                for (int i = 0; i < turns; i++)
+                {
+                    PlanTurn();
+                    Game.Services.EndTurn.ResolveTurn();
+                    Game.Services.Messages?.Dismiss();
+                    report.Samples.Add(TakeSample());
+                }
+            }
+            finally
+            {
+                Game.Settings.TurnLimit = turnLimit;
             }
 
-            Log("=== AI SIMULATION END ===");
-            if (_writeConsole)
-            {
-                Console.WriteLine(_report.ToString());
-                Game.Services.Messages?.Dismiss();
-                Game.Services.Messages?.Show(_report.ToString(), MessageType.Info, null, "AI SIMULATION");
-            }
-            return _report;
+            report.SaveCsv(Path.Combine(Constants.DATA_DIRECTORY, $"simulation_{turns}.csv"));
+            return report;
         }
 
-        private void EnsurePlayableGame()
+        private SimulationSample TakeSample()
         {
-            bool missingManagers =
-                Game.Services.Ships == null ||
-                Game.Services.Units == null ||
-                Game.Services.Production == null ||
-                Game.Services.Technology == null ||
-                Game.World.Planets == null ||
-                Game.World.Planets.Length == 0;
+            var owned = Game.World.Planets.Where(p => p.Status == PlanetStatus.Owned).ToList();
+            int PerTurn(ResourceType type) => Game.Services.Production.CalculateProduction(-1, type);
 
-            bool noOwnedPlanet =
-                Game.World.Planets == null ||
-                !Game.World.Planets.Any(p => p != null && p.Status == PlanetStatus.Owned);
-
-            if (missingManagers || noOwnedPlanet)
-            {
-                _context.ResetForSimulation();
-                Game.Services.Messages?.Dismiss();
-            }
+            return new SimulationSample(
+                Game.State.Turn - 1,
+                owned.Count,
+                owned.Sum(p => p.Population),
+                owned.Sum(p => p.Food),
+                owned.Sum(p => p.Mat),
+                owned.Sum(p => p.Energy),
+                PerTurn(ResourceType.Food),
+                PerTurn(ResourceType.Materials),
+                PerTurn(ResourceType.Science),
+                PerTurn(ResourceType.Energy),
+                owned.Sum(p => p.Improvements.Count(i => i >= 0)),
+                Game.World.Technologies.Count(t => t.IsResearched),
+                ScoreBreakdown.Calculate(Game.World.Planets, Game.World.Technologies).Total);
         }
+
+        // ---------------------------------------------------------------- Planning
 
         private void PlanTurn()
         {
             StartResearchIfNeeded();
 
-            for (int planetId = 0; planetId < Game.World.Planets.Length; planetId++)
+            for (int i = 0; i < Game.World.Planets.Length; i++)
             {
-                Planet planet = Game.World.Planets[planetId];
-                if (planet == null || planet.Status != PlanetStatus.Owned)
-                    continue;
+                if (Game.World.Planets[i].Status != PlanetStatus.Owned) continue;
 
-                PopulateUsefulRegions(planetId);
-                MoveExplorersOnPlanet(planetId);
-                AssignWorkersToImprovements(planetId);
-                BuildImprovementIfPossible(planetId);
-                LaunchAvailableShips(planetId);
-                RecruitOrBuildIfPossible(planetId);
+                // Specialists are reassigned every turn, after everything else has taken its colonists
+                Array.Clear(Game.World.Planets[i].Specialists);
+
+                LaunchShips(i);
+                PopulateRegions(i);
+                Recruit(i);
+                OrderUnits(i);
+                AssignSpecialists(i);
+                Game.Services.Messages?.Dismiss();
             }
         }
 
         private void StartResearchIfNeeded()
         {
-            if (Game.Services.Technology.CurrentResearch != -1)
-                return;
+            if (Game.Services.Technology.CurrentResearch != -1) return;
 
             Tech chosen = Game.World.Technologies
                 .Where(t => t.CanResearchTech(Game.World.Technologies, Game.Services.Technology.GlobalScience))
-                .OrderBy(t => GetResearchPriority(t.ID))
+                .OrderBy(t => Array.IndexOf(ResearchOrder, t.ID) is var rank && rank >= 0 ? rank : ResearchOrder.Length)
                 .ThenBy(t => t.Cost)
                 .FirstOrDefault();
 
-            if (chosen == null)
-                return;
+            if (chosen == null) return;
 
-            chosen.IsInProgress = true;
-            Game.Services.Technology.CurrentResearch = chosen.ID;
-            Game.Services.Technology.GlobalScience -= chosen.MinScience;
-            Log($"Turn {Game.State.Turn}: researching {chosen.Name}");
+            Game.Services.Technology.HandleTechClick(chosen.ID);
+            Game.Services.Messages.Dismiss(true); // answer "yes" to the confirmation
         }
 
-        private static int GetResearchPriority(int techId)
-        {
-            int[] pathToColonies = [0, 3, 9, 1, 2, 4, 13, 5, 6, 8, 15, 16, 14];
-            int index = Array.IndexOf(pathToColonies, techId);
-            return index >= 0 ? index : 100 + techId;
-        }
+        private bool IsResearched(int techId) => techId < 0 || Game.World.Technologies[techId].IsResearched;
 
-        private void PopulateUsefulRegions(int planetId)
-        {
-            Planet planet = Game.World.Planets[planetId];
-            PlanetNeeds needs = GetPlanetNeeds(planetId);
+        private int FreeColonists(Planet planet) => Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned);
 
-            foreach (int region in GetExploredRegions(planet)
-                         .Where(r => !planet.HabitatPopulated[r])
-                         .OrderByDescending(r => ScoreHabitatForNeeds(planet.Habitat[r], needs))
-                         .ThenBy(r => Game.World.HabitatTypes[planet.Habitat[r]].PopNeeded))
+        private bool HasColonyTarget() => Game.World.Planets.Any(p => p.Status == PlanetStatus.Explored);
+
+        private void PopulateRegions(int planetIndex)
+        {
+            Planet planet = Game.World.Planets[planetIndex];
+            bool foodNeeded = Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < FoodSurplusWanted;
+
+            var candidates = Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
+                .Where(r => planet.Habitat[r] >= 0 && !planet.HabitatPopulated[r])
+                .OrderByDescending(r => ScoreRegion(planet, r, foodNeeded))
+                .ToList();
+
+            foreach (int region in candidates)
             {
-                int popNeeded = Game.World.HabitatTypes[planet.Habitat[region]].PopNeeded;
-                if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) < popNeeded)
-                    continue;
-
-                if (ShouldReserveColonistsForColony(planetId, popNeeded))
-                    continue;
-
-                planet.HabitatPopulated[region] = true;
-                Log($"Turn {Game.State.Turn}: populated {planet.Name} region {region}");
-                return;
+                if (_actions.CanPopulateRegion(planetIndex, region).Success)
+                    _actions.SetRegionPopulated(planetIndex, region, true);
             }
         }
 
-        private void MoveExplorersOnPlanet(int planetId)
+        private int ScoreRegion(Planet planet, int region, bool foodNeeded)
         {
-            Planet planet = Game.World.Planets[planetId];
-            foreach (Unit explorer in Game.Services.Units.GetUnitsOnPlanet(planetId)
-                         .Where(u => u.Type == UnitTypeEnum.Explorers && u.Status == UnitStatus.Idle))
+            HabitatType habitat = Game.World.HabitatTypes[planet.Habitat[region]];
+            int score = habitat.FoodProd * (foodNeeded ? 8 : 3) + habitat.MatProd * 3 + habitat.SciProd * 2 + habitat.EnergyProd * 3;
+            return planet.Improvements[region] >= 0 ? score + 10 : score;
+        }
+
+        private void AssignSpecialists(int planetIndex)
+        {
+            Planet planet = Game.World.Planets[planetIndex];
+            while (_actions.CanAddSpecialist(planetIndex).Success)
             {
-                int target = FindNeighborRegion(planet, explorer.Region, unexplored: true);
-                if (target < 0)
-                    target = FindNeighborRegion(planet, explorer.Region, unexplored: false);
+                ResourceType wanted =
+                    Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < FoodSurplusWanted ? ResourceType.Food
+                    : planet.Energy < EnergyReserve ? ResourceType.Energy
+                    : planet.Specialists[(int)ResourceType.Materials] <= planet.Specialists[(int)ResourceType.Science] ? ResourceType.Materials
+                    : ResourceType.Science;
+                _actions.AddSpecialist(planetIndex, wanted);
+            }
+        }
 
-                if (target < 0)
-                    continue;
+        // ---------------------------------------------------------------- Recruiting
 
-                explorer.Region = target;
-                explorer.Status = UnitStatus.Busy;
-                Game.World.TurnActions.Add(new TurnAction
+        private void Recruit(int planetIndex)
+        {
+            if (Game.State.RecruitedThisTurn[planetIndex]) return;
+
+            Planet planet = Game.World.Planets[planetIndex];
+            var ships = Game.Services.Ships.Ships;
+
+            if (HasColonyTarget() && ships.All(s => s.TypeIndex != ShipTypeEnum.ColonyShip) &&
+                TryRecruitShip(planetIndex, ShipTypeEnum.ColonyShip))
+                return;
+
+            if (Game.World.Planets.Any(p => p.Status == PlanetStatus.Unexplored) &&
+                ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe) < MaxProbes &&
+                TryRecruitShip(planetIndex, ShipTypeEnum.Probe))
+                return;
+
+            var units = Game.Services.Units.GetUnitsOnPlanet(planetIndex);
+
+            if (HasUnexploredRegions(planet) && units.All(u => u.Type != UnitTypeEnum.Explorers) &&
+                TryRecruitUnit(planetIndex, UnitTypeEnum.Explorers))
+                return;
+
+            if (units.All(u => u.Type != UnitTypeEnum.Builders) && TryRecruitUnit(planetIndex, UnitTypeEnum.Builders))
+                return;
+
+            // A worker for an improvement that nobody in the planet can staff
+            var waiting = StaffableRegions(planet)
+                .Select(r => Game.World.PlanetImprovements[planet.Improvements[r]].AllowedUnit)
+                .GroupBy(type => type);
+
+            foreach (var group in waiting)
+            {
+                int available = units.Count(u => u.Type == group.Key && u.Status != UnitStatus.InImprovement);
+                if (available < group.Count() && TryRecruitUnit(planetIndex, group.Key))
+                    return;
+            }
+        }
+
+        private bool TryRecruitShip(int planetIndex, ShipTypeEnum type)
+        {
+            int index = Game.World.ShipTypes.FindIndex(s => s.Type == type);
+            return index >= 0 && IsResearched(Game.World.ShipTypes[index].RequiredTech) &&
+                   _actions.RecruitShip(planetIndex, index).Success;
+        }
+
+        private bool TryRecruitUnit(int planetIndex, UnitTypeEnum type)
+        {
+            int index = Game.World.UnitTypes.FindIndex(u => u.Type == type);
+            return index >= 0 && IsResearched(Game.World.UnitTypes[index].RequiredTech) &&
+                   _actions.RecruitUnit(planetIndex, index).Success;
+        }
+
+        // ---------------------------------------------------------------- Units
+
+        private void OrderUnits(int planetIndex)
+        {
+            Planet planet = Game.World.Planets[planetIndex];
+            var claimed = new HashSet<int>(); // regions already chosen for a unit this turn
+
+            foreach (Unit unit in Game.Services.Units.GetUnitsOnPlanet(planetIndex).Where(u => u.Status == UnitStatus.Idle).ToList())
+            {
+                if (unit.Type == UnitTypeEnum.Explorers)
+                    OrderExplorer(unit, planet, claimed);
+                else if (unit.Type == UnitTypeEnum.Builders)
+                    OrderBuilder(unit, planet, claimed);
+                else
+                    OrderWorker(unit, planet, claimed);
+            }
+        }
+
+        private void OrderExplorer(Unit unit, Planet planet, HashSet<int> claimed)
+        {
+            var path = FindPath(planet, unit.Region, r => planet.Habitat[r] < 0 && !claimed.Contains(r), throughUnexplored: false);
+            if (path == null) return;
+
+            int step = path.Value.Step;
+            claimed.Add(path.Value.Goal);
+            if (planet.Habitat[step] < 0)
+                _actions.StartExploring(unit, step);
+            else
+                _actions.MoveUnit(unit, step);
+        }
+
+        private void OrderBuilder(Unit unit, Planet planet, HashSet<int> claimed)
+        {
+            bool CanBuildAt(int r) => planet.Habitat[r] >= 0 && planet.HabitatPopulated[r] && planet.Improvements[r] < 0 &&
+                !claimed.Contains(r) && !IsBeingBuilt(unit.Planet, r) && BestImprovement(unit.Planet, r) >= 0;
+
+            var path = CanBuildAt(unit.Region) ? (unit.Region, unit.Region) : FindPath(planet, unit.Region, CanBuildAt, throughUnexplored: false);
+            if (path == null) return;
+
+            var (step, goal) = path.Value;
+            claimed.Add(goal);
+            if (step == unit.Region)
+                _actions.StartBuilding(unit, step, BestImprovement(unit.Planet, step));
+            else
+                _actions.MoveUnit(unit, step);
+        }
+
+        private void OrderWorker(Unit unit, Planet planet, HashSet<int> claimed)
+        {
+            bool Suits(int r) => !claimed.Contains(r) && planet.HabitatPopulated[r] && planet.Improvements[r] >= 0 &&
+                planet.OccupiedByUnit[r] < 0 && Game.World.PlanetImprovements[planet.Improvements[r]].AllowedUnit == unit.Type;
+
+            var path = Suits(unit.Region) ? (unit.Region, unit.Region) : FindPath(planet, unit.Region, Suits, throughUnexplored: false);
+            if (path == null) return;
+
+            var (step, goal) = path.Value;
+            claimed.Add(goal);
+            if (step == unit.Region)
+                _actions.OccupyImprovement(unit, step);
+            else
+                _actions.MoveUnit(unit, step);
+        }
+
+        private bool IsBeingBuilt(int planetIndex, int region) => Game.World.TurnActions.Any(a =>
+            a.ActionType == ActionType.Building && a.PlanetCode == planetIndex && a.TargetReg == region);
+
+        /// <summary>Most useful improvement that can be paid for, or -1.</summary>
+        private int BestImprovement(int planetIndex, int region)
+        {
+            Planet planet = Game.World.Planets[planetIndex];
+            bool energyNeeded = planet.Energy < EnergyReserve ||
+                                Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Energy) <= 0;
+
+            int Score(int i)
+            {
+                PlanetImprovement improvement = Game.World.PlanetImprovements[i];
+                return improvement.FoodProd * 4 + improvement.MatProd * 4 + improvement.SciProd * 3 +
+                       improvement.EnergyProd * (energyNeeded ? 8 : 2);
+            }
+
+            // Materials for a colony ship are not spent while there is somewhere to send it
+            int reserve = HasColonyTarget() && IsResearched(Game.World.ShipTypes[1].RequiredTech) &&
+                          Game.Services.Ships.Ships.All(s => s.TypeIndex != ShipTypeEnum.ColonyShip)
+                ? Game.World.ShipTypes[1].MatCost
+                : 0;
+
+            return _actions.GetBuildableImprovements(planetIndex, region)
+                .Where(i => planet.Mat - Game.World.PlanetImprovements[i].MatCost >= reserve && Score(i) > 0)
+                .OrderByDescending(Score)
+                .DefaultIfEmpty(-1)
+                .First();
+        }
+
+        private static bool HasUnexploredRegions(Planet planet) =>
+            planet.Habitat.Any(h => h < 0 && h != Constants.NON_EXISTING_HABTITAT);
+
+        private static IEnumerable<int> StaffableRegions(Planet planet) =>
+            Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
+                .Where(r => planet.HabitatPopulated[r] && planet.Improvements[r] >= 0 && planet.OccupiedByUnit[r] < 0);
+
+        /// <summary>Breadth first search: the nearest region that matches and the first move towards it.</summary>
+        private (int Step, int Goal)? FindPath(Planet planet, int start, Func<int, bool> isGoal, bool throughUnexplored)
+        {
+            var firstStep = new Dictionary<int, int> { [start] = start };
+            var queue = new Queue<int>();
+            queue.Enqueue(start);
+
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                for (int i = 0; i < Constants.HEX_NEIGHBOR_COUNT; i++)
                 {
-                    ActionTurn = Game.State.Turn,
-                    TurnFinal = Game.State.Turn + (planet.Habitat[target] < 0 ? Functions.GetTurnsToExplore(target) : 1),
-                    PlanetCode = planetId,
-                    ID = explorer.ID,
-                    ActionType = ActionType.MovingOrExploring,
-                    TargetReg = target
-                });
-
-                Log($"Turn {Game.State.Turn}: explorer sent to {planet.Name} region {target}");
-                return;
-            }
-        }
-
-        private int FindNeighborRegion(Planet planet, int currentRegion, bool unexplored)
-        {
-            var candidates = new List<int>();
-            for (int i = 0; i < Constants.HEX_NEIGHBOR_COUNT; i++)
-            {
-                int neighbor = Game.World.Neighbors[currentRegion * Constants.HEX_NEIGHBOR_COUNT + i];
-                if (neighbor < 0 || neighbor > Constants.MAX_PLANET_DIMENS)
-                    continue;
-
-                bool isUnexplored = planet.Habitat[neighbor] < 0;
-                bool isRealRegion = planet.Habitat[neighbor] != Constants.NON_EXISTING_HABTITAT;
-                if (unexplored == isUnexplored && isRealRegion)
-                    candidates.Add(neighbor);
-            }
-
-            return candidates.Count == 0 ? -1 : candidates[_rand.Next(candidates.Count)];
-        }
-
-        private void BuildImprovementIfPossible(int planetId)
-        {
-            Planet planet = Game.World.Planets[planetId];
-            if (planet.Mat < MaterialReserve || IsPlanetBuilding(planetId) || ShouldSaveMaterialsForColonyShip(planetId))
-                return;
-
-            PlanetNeeds needs = GetPlanetNeeds(planetId);
-            var bestBuild = GetBuildCandidates(planet, needs)
-                .OrderByDescending(candidate => candidate.Score)
-                .ThenBy(candidate => Game.World.PlanetImprovements[candidate.ImprovementIndex].MatCost)
-                .DefaultIfEmpty(new BuildCandidate(-1, -1, 0))
-                .FirstOrDefault();
-
-            if (bestBuild.ImprovementIndex < 0)
-                return;
-
-            PlanetImprovement improvement = Game.World.PlanetImprovements[bestBuild.ImprovementIndex];
-            planet.Mat -= improvement.MatCost;
-            Game.World.TurnActions.Add(new TurnAction
-            {
-                ActionTurn = Game.State.Turn,
-                TurnFinal = Game.State.Turn + improvement.TurnsToBuild,
-                PlanetCode = planetId,
-                ID = -1,
-                ActionType = ActionType.Building,
-                TargetReg = bestBuild.Region,
-                ImprovementIndex = bestBuild.ImprovementIndex
-            });
-
-            Log($"Turn {Game.State.Turn}: building {improvement.Name} on {planet.Name}");
-        }
-
-        private IEnumerable<BuildCandidate> GetBuildCandidates(Planet planet, PlanetNeeds needs)
-        {
-            for (int region = 0; region <= Constants.MAX_PLANET_DIMENS; region++)
-            {
-                if (planet.Habitat[region] < 0 || planet.Improvements[region] != -1)
-                    continue;
-
-                HabitatTypeEnum habitatType = Game.World.HabitatTypes[planet.Habitat[region]].Type;
-
-                foreach (var candidate in Game.World.PlanetImprovements
-                             .Select((improvement, index) => new BuildCandidate(region, index, ScoreImprovement(improvement, needs, planet.HabitatPopulated[region]))))
-                {
-                    PlanetImprovement improvement = Game.World.PlanetImprovements[candidate.ImprovementIndex];
-                    if (improvement.AllowedHabitat != habitatType ||
-                        improvement.MatCost > planet.Mat ||
-                        improvement.RequiredTech != -1 && !Game.World.Technologies[improvement.RequiredTech].IsResearched ||
-                        candidate.Score <= 0)
-                    {
+                    int next = Game.World.Neighbors[current * Constants.HEX_NEIGHBOR_COUNT + i];
+                    if (next < 0 || next > Constants.MAX_PLANET_DIMENS || firstStep.ContainsKey(next) ||
+                        planet.Habitat[next] == Constants.NON_EXISTING_HABTITAT)
                         continue;
-                    }
 
-                    yield return candidate;
+                    firstStep[next] = current == start ? next : firstStep[current];
+                    if (isGoal(next)) return (firstStep[next], next);
+                    if (throughUnexplored || planet.Habitat[next] >= 0) queue.Enqueue(next);
                 }
             }
+
+            return null;
         }
 
-        private bool IsPlanetBuilding(int planetId)
-        {
-            return Game.World.TurnActions.Any(ta =>
-                ta.PlanetCode == planetId &&
-                (ta.ActionType == ActionType.Building || ta.ActionType == ActionType.BuildingShip || ta.ActionType == ActionType.RecruitingUnit));
-        }
+        // ---------------------------------------------------------------- Ships
 
-        private void LaunchAvailableShips(int planetId)
+        private void LaunchShips(int planetIndex)
         {
-            foreach (Ship ship in Game.Services.Ships.GetShipsOnPlanet(planetId).Where(s => s.Status == ShipStatus.Docked).ToList())
+            foreach (Ship ship in Game.Services.Ships.GetShipsOnPlanet(planetIndex).Where(s => s.Status == ShipStatus.Docked).ToList())
             {
-                if (ship.TypeIndex == ShipTypeEnum.Probe && TryLaunchProbe(planetId, ship))
-                    return;
-
-                if (ship.TypeIndex == ShipTypeEnum.ColonyShip && TryLaunchColony(planetId, ship))
-                    return;
+                if (ship.TypeIndex == ShipTypeEnum.Probe)
+                    TryLaunchProbe(planetIndex, ship);
+                else if (ship.TypeIndex == ShipTypeEnum.ColonyShip)
+                    TryLaunchColony(planetIndex, ship);
+                Game.Services.Messages?.Dismiss();
             }
         }
 
-        private bool TryLaunchProbe(int planetId, Ship ship)
+        private (int Turns, int Energy) Trip(Ship ship, int from, int to)
         {
-            var target = Game.World.Planets
-                .Select((planet, index) => new { planet, index })
-                .Where(x => x.index != planetId && x.planet != null && x.planet.Status == PlanetStatus.Unexplored)
-                .OrderBy(x => Vector2.Distance(GetPlanetPos(planetId), GetPlanetPos(x.index)))
-                .FirstOrDefault();
+            ShipType type = GameData.ShipTypesByType[ship.TypeIndex];
+            Planet origin = Game.World.Planets[from], target = Game.World.Planets[to];
+            float distance = Vector2.Distance(new Vector2(origin.XPos, origin.YPos), new Vector2(target.XPos, target.YPos));
+            int turns = Math.Max(1, (int)Math.Ceiling(distance / type.Speed));
+            return (turns, turns * type.EnergyperTurn);
+        }
 
-            if (target == null)
-                return false;
+        private void TryLaunchProbe(int planetIndex, Ship ship)
+        {
+            int target = Enumerable.Range(0, Game.World.Planets.Length)
+                .Where(i => Game.World.Planets[i].Status == PlanetStatus.Unexplored)
+                .OrderBy(i => Trip(ship, planetIndex, i).Energy)
+                .DefaultIfEmpty(-1)
+                .First();
+            if (target < 0) return;
 
-            int turns = GetTravelTurns(ship.TypeIndex, planetId, target.index);
-            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;   // one-way: probes are single use
-
-            if (Game.World.Planets[planetId].Energy < energy)
-                return false;
+            var (turns, energy) = Trip(ship, planetIndex, target);
+            if (Game.World.Planets[planetIndex].Energy < energy) return;
 
             Game.Services.Ships.LaunchProbeShip(ship, new LaunchData
             {
                 Turn = Game.State.Turn,
                 TurnsNeeded = turns,
                 EnergyNeeded = energy,
-                TargetPlanet = target.index
+                TargetPlanet = target
             });
-            Game.Services.Messages?.Dismiss();
-            Log($"Turn {Game.State.Turn}: probe launched to {target.planet.Name}");
-            return true;
         }
 
-        private bool TryLaunchColony(int planetId, Ship ship)
+        private void TryLaunchColony(int planetIndex, Ship ship)
         {
-            Planet origin = Game.World.Planets[planetId];
-            if (origin.Food < Constants.COLONY_FOOD_CARGO ||
-                origin.Mat < Constants.COLONY_MATERIAL_CARGO)
+            Planet origin = Game.World.Planets[planetIndex];
+            if (origin.Food < Constants.COLONY_FOOD_CARGO || origin.Mat < Constants.COLONY_MATERIAL_CARGO) return;
+
+            // Best affordable destination: temperate and large
+            int target = Enumerable.Range(0, Game.World.Planets.Length)
+                .Where(i => Game.World.Planets[i].Status == PlanetStatus.Explored && Trip(ship, planetIndex, i).Energy <= origin.Energy)
+                .OrderByDescending(i => Game.World.Planets[i].Dimens * 2 - Math.Abs(28 - Game.World.Planets[i].Temperature))
+                .DefaultIfEmpty(-1)
+                .First();
+            if (target < 0) return;
+
+            // Stop regions, last ones first, until the colonists are free
+            for (int r = Constants.MAX_PLANET_DIMENS; r > 0 && FreeColonists(origin) < Constants.COLONY_POPULATION_COST; r--)
             {
-                return false;
+                if (origin.HabitatPopulated[r])
+                    _actions.SetRegionPopulated(planetIndex, r, false);
             }
+            if (FreeColonists(origin) < Constants.COLONY_POPULATION_COST) return;
 
-            var target = Game.World.Planets
-                .Select((planet, index) => new { planet, index })
-                .Where(x => x.index != planetId && x.planet != null && x.planet.Status == PlanetStatus.Explored)
-                .OrderByDescending(x => ScorePlanetForColonization(x.planet))
-                .ThenBy(x => Vector2.Distance(GetPlanetPos(planetId), GetPlanetPos(x.index)))
-                .FirstOrDefault();
-
-            if (target == null)
-                return false;
-
-            FreePopulationForColony(planetId);
-            if (Functions.GetPlanetPopulation(origin, PopulationAllocationType.Unassigned) < Constants.COLONY_POPULATION_COST)
-                return false;
-
-            int turns = GetTravelTurns(ship.TypeIndex, planetId, target.index);
-            int energy = turns * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
-            if (origin.Energy < energy)
-                return false;
-
-            Game.Services.Ships.LaunchColonyShip(ship, target.index, Game.State.Turn, energy, turns);
-            Game.Services.Messages?.Dismiss();
-            Log($"Turn {Game.State.Turn}: colony ship launched to {target.planet.Name}");
-            return true;
-        }
-
-        private void RecruitOrBuildIfPossible(int planetId)
-        {
-            if (Game.State.RecruitedThisTurn[planetId] || IsPlanetBuilding(planetId))
-                return;
-
-            Planet planet = Game.World.Planets[planetId];
-            PlanetNeeds needs = GetPlanetNeeds(planetId);
-
-            if (NeedsColonyShip() && CanBuildShip(planetId, ShipTypeEnum.ColonyShip))
-            {
-                BuildShip(planetId, ShipTypeEnum.ColonyShip);
-                return;
-            }
-
-            if (NeedsProbe() && CanBuildShip(planetId, ShipTypeEnum.Probe))
-            {
-                BuildShip(planetId, ShipTypeEnum.Probe);
-                return;
-            }
-
-            UnitTypeEnum? neededWorker = FindNeededWorkerType(planetId, needs);
-            if (neededWorker.HasValue && CanRecruitUnit(planet, neededWorker.Value))
-            {
-                UnitTypeEnum workerType = neededWorker.Value;
-                Game.Services.Units.RecruitUnit(planetId, workerType, Game.State.Turn);
-                Game.State.RecruitedThisTurn[planetId] = true;
-                Log($"Turn {Game.State.Turn}: recruiting {GameData.UnitTypesByType[workerType].Name} on {planet.Name}");
-                return;
-            }
-
-            UnitTypeEnum explorerType = UnitTypeEnum.Explorers;
-            int desiredExplorers = HasUnexploredRegions(planet) ? 2 : 1;
-            if (CanRecruitUnit(planet, explorerType) &&
-                Game.Services.Units.GetUnitsOnPlanet(planetId).Count(u => u.Type == UnitTypeEnum.Explorers) < desiredExplorers)
-            {
-                Game.Services.Units.RecruitUnit(planetId, explorerType, Game.State.Turn);
-                Game.State.RecruitedThisTurn[planetId] = true;
-                Log($"Turn {Game.State.Turn}: recruiting explorer on {planet.Name}");
-            }
-        }
-
-        private bool NeedsColonyShip()
-        {
-            bool hasExploredTarget = Game.World.Planets.Any(p => p != null && p.Status == PlanetStatus.Explored);
-            bool hasColonyShip = Game.Services.Ships.Ships.Any(s => s.TypeIndex == ShipTypeEnum.ColonyShip);
-            return hasExploredTarget && !hasColonyShip;
-        }
-
-        private bool NeedsProbe()
-        {
-            bool hasUnexploredTarget = Game.World.Planets.Any(p => p != null && p.Status == PlanetStatus.Unexplored);
-            int probes = Game.Services.Ships.Ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe);
-            int desiredProbes = Game.World.Planets.Count(p => p != null && p.Status == PlanetStatus.Owned) + 1;
-            return hasUnexploredTarget && probes < Math.Min(3, desiredProbes);
-        }
-
-        private bool CanBuildShip(int planetId, ShipTypeEnum type)
-        {
-            ShipType shipType = GameData.ShipTypesByType[type];
-            return (shipType.RequiredTech == -1 || Game.World.Technologies[shipType.RequiredTech].IsResearched) &&
-                   Game.World.Planets[planetId].Mat >= shipType.MatCost;
-        }
-
-        private bool ShouldSaveMaterialsForColonyShip(int planetId)
-        {
-            if (!NeedsColonyShip())
-                return false;
-
-            ShipType colonyShip = GameData.ShipTypesByType[ShipTypeEnum.ColonyShip];
-            bool hasTech = colonyShip.RequiredTech == -1 || Game.World.Technologies[colonyShip.RequiredTech].IsResearched;
-            return hasTech && Game.World.Planets[planetId].Mat < colonyShip.MatCost;
-        }
-
-        private bool ShouldReserveColonistsForColony(int planetId, int populationNeeded)
-        {
-            if (!HasExploredColonizationTarget())
-                return false;
-
-            ShipType colonyShip = GameData.ShipTypesByType[ShipTypeEnum.ColonyShip];
-            bool canBuildOrHasColonyShip =
-                colonyShip.RequiredTech == -1 ||
-                Game.World.Technologies[colonyShip.RequiredTech].IsResearched ||
-                Game.Services.Ships.Ships.Any(s => s.TypeIndex == ShipTypeEnum.ColonyShip);
-
-            if (!canBuildOrHasColonyShip)
-                return false;
-
-            int freePopulationAfterAssignment = Functions.GetPlanetPopulation(Game.World.Planets[planetId], PopulationAllocationType.Unassigned) - populationNeeded;
-            return freePopulationAfterAssignment < Constants.COLONY_POPULATION_COST;
-        }
-
-        private bool HasExploredColonizationTarget()
-        {
-            return Game.World.Planets.Any(p => p != null && p.Status == PlanetStatus.Explored);
-        }
-
-        private void FreePopulationForColony(int planetId)
-        {
-            Planet planet = Game.World.Planets[planetId];
-            PlanetNeeds needs = GetPlanetNeeds(planetId);
-
-            while (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) < Constants.COLONY_POPULATION_COST)
-            {
-                int region = Enumerable.Range(1, Constants.MAX_PLANET_DIMENS)
-                    .Where(r => planet.HabitatPopulated[r])
-                    .OrderBy(r => ScoreHabitatForNeeds(planet.Habitat[r], needs))
-                    .FirstOrDefault(-1);
-
-                if (region < 0)
-                    return;
-
-                ReleaseWorkerFromRegion(planet, region);
-                planet.HabitatPopulated[region] = false;
-                Log($"Turn {Game.State.Turn}: freed colonists from {planet.Name} region {region} for colony launch");
-            }
-        }
-
-        private void ReleaseWorkerFromRegion(Planet planet, int region)
-        {
-            int occupiedUnitId = planet.OccupiedByUnit[region];
-            if (occupiedUnitId < 0)
-                return;
-
-            Unit unit = Game.Services.Units.GetUnitById(occupiedUnitId);
-            if (unit != null)
-                unit.Status = UnitStatus.Idle;
-
-            planet.OccupiedByUnit[region] = -1;
-        }
-
-        private void BuildShip(int planetId, ShipTypeEnum type)
-        {
-            ShipType shipType = GameData.ShipTypesByType[type];
-            Game.Services.Ships.StartBuildingShip(planetId, shipType, Game.State.Turn);
-            Game.State.RecruitedThisTurn[planetId] = true;
-            Log($"Turn {Game.State.Turn}: building {shipType.Name} on {Game.World.Planets[planetId].Name}");
-        }
-
-        private bool CanRecruitUnit(Planet planet, UnitTypeEnum unitType)
-        {
-            UnitType unitData = GameData.UnitTypesByType[unitType];
-            return (unitData.RequiredTech == -1 || Game.World.Technologies[unitData.RequiredTech].IsResearched) &&
-                   planet.Food >= unitData.FoodCost &&
-                   planet.Mat >= unitData.MatCost &&
-                   Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= unitData.PopCost;
-        }
-
-        private void AssignWorkersToImprovements(int planetId)
-        {
-            Planet planet = Game.World.Planets[planetId];
-            PlanetNeeds needs = GetPlanetNeeds(planetId);
-
-            foreach (Unit unit in Game.Services.Units.GetUnitsOnPlanet(planetId)
-                         .Where(u => u.Status == UnitStatus.Idle && u.Type != UnitTypeEnum.Explorers)
-                         .OrderByDescending(u => ScoreUnitForNeeds(GameData.UnitTypesByType[u.Type], needs)))
-            {
-                int bestRegion = Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
-                    .Where(region => planet.HabitatPopulated[region])
-                    .Where(region => planet.Improvements[region] >= 0)
-                    .Where(region => planet.OccupiedByUnit[region] == -1)
-                    .Where(region => Game.World.PlanetImprovements[planet.Improvements[region]].AllowedUnit == unit.Type)
-                    .OrderByDescending(region => ScoreImprovement(Game.World.PlanetImprovements[planet.Improvements[region]], needs, true))
-                    .FirstOrDefault(-1);
-
-                if (bestRegion < 0)
-                    continue;
-
-                planet.OccupiedByUnit[bestRegion] = unit.ID;
-                unit.Region = bestRegion;
-                unit.Status = UnitStatus.InImprovement;
-                Log($"Turn {Game.State.Turn}: assigned {unit.Name} to {planet.Name} region {bestRegion}");
-            }
-        }
-
-        private UnitTypeEnum? FindNeededWorkerType(int planetId, PlanetNeeds needs)
-        {
-            Planet planet = Game.World.Planets[planetId];
-            var idleAndAssigned = Game.Services.Units.GetUnitsOnPlanet(planetId)
-                .Where(u => u.Status == UnitStatus.Idle || u.Status == UnitStatus.InImprovement)
-                .Select(u => u.Type)
-                .ToList();
-
-            return Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
-                .Where(region => planet.HabitatPopulated[region])
-                .Where(region => planet.Improvements[region] >= 0)
-                .Where(region => planet.OccupiedByUnit[region] == -1)
-                .Select(region => Game.World.PlanetImprovements[planet.Improvements[region]].AllowedUnit)
-                .Distinct()
-                .Where(type => !idleAndAssigned.Contains(type))
-                .Where(type => CanRecruitUnit(planet, type))
-                .OrderByDescending(type => ScoreUnitForNeeds(GameData.UnitTypesByType[type], needs))
-                .Select(type => (UnitTypeEnum?)type)
-                .FirstOrDefault();
-        }
-
-        private void ProcessTurn()
-        {
-            Game.State.AdvanceTurn();
-
-            for (int i = 0; i < Game.State.RecruitedThisTurn.Length; i++)
-                Game.State.RecruitedThisTurn[i] = false;
-
-            ApplyProduction();
-
-            var summary = new List<string>();
-            ProcessResearch(summary);
-            ProcessTurnActions(summary);
-            ProcessShips(summary);
-            CheckResearchWarnings(summary);
-            if (Game.Settings.EventsEnabled)
-                Game.Services.Events?.TryTriggerEvent(summary);
-            ProcessShortages(summary);
-            CheckRegionPopulation(summary);
-
-            string summaryText = BuildSummaryText(summary);
-            Log(summaryText);
-            LogTurnToFile(summaryText);
-        }
-
-        private void ApplyProduction()
-        {
-            for (int p = 0; p < Game.World.Planets.Length; p++)
-            {
-                Planet planet = Game.World.Planets[p];
-                if (planet == null || planet.Status != PlanetStatus.Owned)
-                    continue;
-
-                ProductionBreakdown production = Game.Services.Production.CalculateProduction(p);
-                planet.Food += production.Food;
-                planet.Mat += production.Materials;
-                planet.Energy += production.Energy;
-
-                int foodDelta = Game.Services.Production.CalculateProduction(p, ResourceType.Food);
-                planet.Population += Functions.CalculatePopulationChange(planet, foodDelta);
-            }
-        }
-
-        private void ProcessResearch(List<string> summary)
-        {
-            int scienceProduced = Game.Services.Production.CalculateProduction(-1, ResourceType.Science);
-            Game.Services.Technology.ProcessTurnResearch(scienceProduced, summary, out _techResearchedThisTurn);
-        }
-
-        private void ProcessTurnActions(List<string> summary)
-        {
-            for (int i = Game.World.TurnActions.Count - 1; i >= 0; i--)
-            {
-                TurnAction action = Game.World.TurnActions[i];
-                if (Game.State.Turn < action.TurnFinal)
-                    continue;
-
-                switch (action.ActionType)
-                {
-                    case ActionType.Building:
-                        Game.World.Planets[action.PlanetCode].Improvements[action.TargetReg] = action.ImprovementIndex;
-                        PlanetImprovement improvement = Game.World.PlanetImprovements[action.ImprovementIndex];
-                        summary.Add(
-                            $"Your builder has finished {improvement.Name} at {Game.World.Planets[action.PlanetCode].Name},\n" +
-                            $"it will produce {Functions.FormatYield(improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd)}.\n" +
-                            $"{improvement.AllowedUnit} can occupy the building to increase production."
-                        );
-                        break;
-
-                    case ActionType.RecruitingUnit:
-                        Unit recruited = Game.Services.Units.GetUnitById(action.ID);
-                        if (recruited != null)
-                        {
-                            recruited.Status = UnitStatus.Idle;
-                            summary.Add(
-                                $"A new unit of {recruited.Name} has been recruited\n" +
-                                $"at {Game.World.Planets[action.PlanetCode].Name} and is now ready for action!"
-                            );
-                        }
-                        break;
-
-                    case ActionType.MovingOrExploring:
-                        CompleteUnitMovement(action, summary);
-                        break;
-
-                    case ActionType.BuildingShip:
-                        Ship ship = Game.Services.Ships.GetShipById(action.ID);
-                        if (ship != null)
-                        {
-                            ship.Status = ShipStatus.Docked;
-                            ship.CurrentPosition = Game.Services.Ships.GetPlanetPosition(ship.AssignedPlanet);
-                            summary.Add($"{ship.Name} built on {Game.World.Planets[ship.AssignedPlanet].Name}.");
-                        }
-                        break;
-                }
-
-                Game.World.TurnActions.RemoveAt(i);
-            }
-        }
-
-        private void CompleteUnitMovement(TurnAction action, List<string> summary)
-        {
-            Unit unit = Game.Services.Units.GetUnitById(action.ID);
-            if (unit == null)
-                return;
-
-            Planet planet = Game.World.Planets[action.PlanetCode];
-            int region = action.TargetReg;
-
-            if (unit.Type == UnitTypeEnum.Explorers && planet.Habitat[region] < 0)
-            {
-                int habitatIndex = Math.Abs(planet.Habitat[region]);
-                planet.Habitat[region] = habitatIndex;
-                HabitatType habitat = Game.World.HabitatTypes[habitatIndex];
-
-                if (Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= habitat.PopNeeded &&
-                    !ShouldReserveColonistsForColony(action.PlanetCode, habitat.PopNeeded))
-                {
-                    planet.HabitatPopulated[region] = true;
-                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit will yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}.\nIt has been automatically populated with {habitat.PopNeeded} colonists\nYour explorer is now free to explore more!");
-                }
-                else
-                {
-                    summary.Add($"A new habitat {habitat.Name} has been discovered at {planet.Name},\nit would yield {Functions.FormatYield(habitat.FoodProd, habitat.MatProd, habitat.SciProd, habitat.EnergyProd)}\nif populated with {habitat.PopNeeded} colonists that are not currently available.\nYour explorer is now free to explore more!");
-                }
-
-                int regionBonusIndex = planet.RegionBonusRegions[region];
-                if (regionBonusIndex >= 0)
-                {
-                    var regionBonus = Game.Services.RegionBonuses.RegionBonusTypes[regionBonusIndex];
-                    summary.Add(
-                        $"A {regionBonus.Name} was discovered in the {habitat.Name} at {planet.Name}!" +
-                        $"\nIt will provide +{regionBonus.BaseBonus} {regionBonus.BonusType} to the region's production."
-                    );
-                }
-            }
-            else
-            {
-                int habitatIndex = planet.Habitat[region];
-                HabitatType habitat = Game.World.HabitatTypes[habitatIndex];
-
-                summary.Add(
-                    $"{unit.Name} has arrived at {habitat.Name} " +
-                    $"(Region {region}) on {planet.Name}!\n" +
-                    $"They are now ready to work or move again."
-                );
-            }
-
-            unit.Region = region;
-            unit.Status = UnitStatus.Idle;
-        }
-
-        private void ProcessShips(List<string> summary)
-        {
-            summary.AddRange(Game.Services.Ships.ProcessEndTurn(Game.State.Turn));
-        }
-
-        private void ProcessShortages(List<string> summary)
-        {
-            foreach (Planet planet in Game.World.Planets.Where(p => p != null && p.Status == PlanetStatus.Owned))
-            {
-                if (planet.Food < 0)
-                {
-                    int foodShortage = -planet.Food;
-                    int populationLoss = (int)Math.Ceiling(foodShortage / 10.0);
-                    planet.Population = Math.Max(0, planet.Population - populationLoss);
-                    summary.Add($"Food shortage at {planet.Name}! Population decreased by {populationLoss}.");
-                }
-
-                if (planet.Energy < 0)
-                {
-                    int energyShortage = -planet.Energy;
-                    int productionLoss = (int)Math.Ceiling(energyShortage / 10.0);
-                    planet.Mat = Math.Max(0, planet.Mat - productionLoss);
-                    summary.Add($"Energy shortage at {planet.Name}! Material production decreased by {productionLoss}.");
-                }
-            }
-        }
-
-        private void CheckRegionPopulation(List<string> summary)
-        {
-            foreach (Planet planet in Game.World.Planets.Where(p => p != null && p.Status == PlanetStatus.Owned))
-            {
-                while (planet.Population < Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned))
-                {
-                    int region = planet.HabitatPopulated
-                        .Select((populated, index) => new { populated, index })
-                        .Where(x => x.populated)
-                        .Select(x => x.index)
-                        .DefaultIfEmpty(-1)
-                        .Max();
-
-                    if (region < 0)
-                        break;
-
-                    ReleaseWorkerFromRegion(planet, region);
-                    planet.HabitatPopulated[region] = false;
-                    summary.Add($"Warning! Region {region} ({GameData.HabitatTypes[planet.Habitat[region]].Name}) at {planet.Name} is now unpopulated\n due to population loss.");
-                }
-            }
-        }
-
-        private void CheckResearchWarnings(List<string> summary)
-        {
-            if (Game.Services.Technology?.CurrentResearch == -1 &&
-                !_techResearchedThisTurn &&
-                (Game.Services.Technology?.HasAvailableTechs() ?? false))
-            {
-                summary.Add(
-                    "Warning! No research in progress.\n" +
-                    "Visit the Tech Tree to start a new research project."
-                );
-            }
-        }
-
-        private string BuildSummaryText(List<string> summary)
-        {
-            if (summary.Count > 0)
-            {
-                return $"Turn {Game.State.Turn - 1} Summary:\n\n" +
-                       string.Join("\n\n", summary);
-            }
-
-            return $"Turn {Game.State.Turn - 1} completed. No actions finished this turn.";
-        }
-
-        private void LogTurnToFile(string summaryText)
-        {
-            try
-            {
-                string filePath = Constants.TURN_LOG_FILE;
-                string logEntry = $"{summaryText}\n\n";
-
-                if (Game.State.Turn == 2 || !System.IO.File.Exists(filePath))
-                {
-                    System.IO.File.WriteAllText(filePath, logEntry);
-                    return;
-                }
-
-                string existingContent = System.IO.File.ReadAllText(filePath);
-                System.IO.File.WriteAllText(filePath, logEntry + existingContent);
-            }
-            catch
-            {
-            }
-        }
-
-        private void CaptureStats()
-        {
-            _report.EndTurn = Game.State.Turn;
-            _report.OwnedPlanets = Game.World.Planets.Count(p => p != null && p.Status == PlanetStatus.Owned);
-            _report.ExploredPlanets = Game.World.Planets.Count(p => p != null && p.Status != PlanetStatus.Unexplored);
-            _report.TotalPopulation = Game.World.Planets.Sum(p => p?.Population ?? 0);
-            _report.TotalFood = Game.World.Planets.Sum(p => p?.Food ?? 0);
-            _report.TotalMaterials = Game.World.Planets.Sum(p => p?.Mat ?? 0);
-            _report.TotalEnergy = Game.World.Planets.Sum(p => p?.Energy ?? 0);
-            _report.GlobalScience = Game.Services.Technology.GlobalScience;
-        }
-
-        private IEnumerable<int> GetExploredRegions(Planet planet)
-        {
-            for (int i = 0; i <= Constants.MAX_PLANET_DIMENS; i++)
-            {
-                if (planet.Habitat[i] >= 0)
-                    yield return i;
-            }
-        }
-
-        private int GetTravelTurns(ShipTypeEnum shipType, int origin, int target)
-        {
-            float distance = Vector2.Distance(GetPlanetPos(origin), GetPlanetPos(target));
-            int speed = GameData.ShipTypesByType[shipType].Speed;
-            return Math.Max(1, (int)Math.Ceiling(distance / speed));
-        }
-
-        private Vector2 GetPlanetPos(int id)
-        {
-            Planet planet = Game.World.Planets[id];
-            return new Vector2(planet.XPos, planet.YPos);
-        }
-
-        private static int ScoreHabitat(int habitatIndex)
-        {
-            HabitatType habitat = GameData.HabitatTypes[Math.Abs(habitatIndex)];
-            return habitat.FoodProd * 3 + habitat.MatProd * 2 + habitat.SciProd + habitat.EnergyProd;
-        }
-
-        private PlanetNeeds GetPlanetNeeds(int planetId)
-        {
-            ProductionBreakdown production = Game.Services.Production.CalculateProduction(planetId);
-            Planet planet = Game.World.Planets[planetId];
-
-            bool needsExpansionScience = !Game.World.Technologies[9].IsResearched;
-
-            return new PlanetNeeds(
-                Food: production.Food < 0 || planet.Food < FoodReserve,
-                Materials: production.Materials < 0 || planet.Mat < MaterialReserve,
-                Energy: production.Energy < 0 || planet.Energy < EnergyReserve,
-                Science: needsExpansionScience || Game.Services.Technology.CurrentResearch >= 0);
-        }
-
-        private static int ScoreHabitatForNeeds(int habitatIndex, PlanetNeeds needs)
-        {
-            HabitatType habitat = GameData.HabitatTypes[Math.Abs(habitatIndex)];
-            int score = ScoreHabitat(habitatIndex);
-
-            if (needs.Food)
-                score += habitat.FoodProd * 5;
-            if (needs.Materials)
-                score += habitat.MatProd * 4;
-            if (needs.Energy)
-                score += habitat.EnergyProd * 6;
-            if (needs.Science)
-                score += habitat.SciProd * 3;
-
-            score -= habitat.PopNeeded / 10;
-            return score;
-        }
-
-        private static int ScoreImprovement(PlanetImprovement improvement, PlanetNeeds needs, bool isPopulated)
-        {
-            int score =
-                improvement.FoodProd * (needs.Food ? 8 : 3) +
-                improvement.MatProd * (needs.Materials ? 7 : 4) +
-                improvement.EnergyProd * (needs.Energy ? 9 : 2) +
-                improvement.SciProd * (needs.Science ? 6 : 2);
-
-            if (!isPopulated)
-                score -= 4;
-
-            return score;
-        }
-
-        private static int ScoreUnitForNeeds(UnitType unitType, PlanetNeeds needs)
-        {
-            return
-                unitType.ExtraFoodProd * (needs.Food ? 8 : 3) +
-                unitType.ExtraMatProd * (needs.Materials ? 7 : 4) +
-                unitType.ExtraSciProd * (needs.Science ? 6 : 2) +
-                unitType.ExtraEnergyProd * (needs.Energy ? 9 : 2) -
-                unitType.FoodMaint * 2 -
-                unitType.MatMaint * 2;
-        }
-
-        private static bool HasUnexploredRegions(Planet planet)
-        {
-            return planet.Habitat.Any(h => h < 0 && h != Constants.NON_EXISTING_HABTITAT);
-        }
-
-        private static int ScorePlanetForColonization(Planet planet)
-        {
-            int temperatureScore = 100 - Math.Abs(28 - planet.Temperature);
-            int sizeScore = planet.Dimens * 2;
-            return temperatureScore + sizeScore;
-        }
-
-        private readonly record struct PlanetNeeds(bool Food, bool Materials, bool Energy, bool Science);
-
-        private readonly record struct BuildCandidate(int Region, int ImprovementIndex, int Score);
-
-        private void Log(string message)
-        {
-            _report?.Log.Add(message);
-            if (_writeConsole)
-                Console.WriteLine("[AI] " + message);
+            var (turns, energy) = Trip(ship, planetIndex, target);
+            Game.Services.Ships.LaunchColonyShip(ship, target, Game.State.Turn, energy, turns);
         }
     }
 }

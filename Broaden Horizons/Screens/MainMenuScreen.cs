@@ -18,13 +18,18 @@ namespace BroadenHorizons.Screens
         {
             _game.tooltipText = "";
 #if DEBUG
-            // Developer tool: runs 100 AI turns on the current game, so it is only compiled into Debug builds
-            // and needs Ctrl+I (a plain "I" used to start it by accident).
-            if (!_game.WasKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.I) && keyboard.IsKeyDown(Keys.LeftControl))
+            // Developer tool, only compiled into Debug builds: Ctrl+F1, F2 or F3 let the AI play 50, 100 or 150 turns
+            // of a new game (it replaces the current one) and show how resources and score evolve.
+            if (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl))
             {
-                var simulator = new AdvancedAISimulator(_game);
-                simulator.RunSimulation(100);
-                return;
+                foreach (var (key, turns) in new[] { (Keys.F1, 50), (Keys.F2, 100), (Keys.F3, 150) })
+                {
+                    if (!keyboard.IsKeyDown(key) || _game.WasKeyDown(key)) continue;
+
+                    SimulationReport report = new AdvancedAISimulator(_game).RunSimulation(turns);
+                    _game._messageManager.Show(report.ToString(), MessageType.Help, null, "AI SIMULATION");
+                    return;
+                }
             }
 #endif
 

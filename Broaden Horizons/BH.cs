@@ -133,14 +133,8 @@ namespace BroadenHorizons
             return session;
         }
 
-        public void ResetForSimulation()
-        {
-            bool hasGame = _unitManager != null && _shipManager != null && _productionManager != null &&
-                           _techManager != null && Planets != null &&
-                           Planets.Any(p => p != null && p.Status == PlanetStatus.Owned);
-            if (!hasGame)
-                NewGame();
-        }
+        // The simulation always plays a new game, so its figures start from turn 1
+        public void ResetForSimulation() => NewGame();
         internal List<Tech> Techs;
         internal PlanetScreen _planetScreen;
         internal GalaxyMapScreen _galaxyMapScreen;

@@ -11,7 +11,8 @@ namespace BroadenHorizons
         private GameSession _session => sessionProvider();
         private bool _techResearchedThisTurn;
 
-        public void EndTurn(GameTime gameTime)
+        /// <summary>Applies the rules of one turn without showing anything, and returns what happened.</summary>
+        public List<string> ResolveTurn()
         {
             _session.State.AdvanceTurn();
 
@@ -31,6 +32,12 @@ namespace BroadenHorizons
             ProcessShortages(summary);
             CheckRegionsPopulation(summary);
 
+            return summary;
+        }
+
+        public void EndTurn(GameTime gameTime)
+        {
+            List<string> summary = ResolveTurn();
             string summaryText = BuildSummaryText(summary);
 
             Action<bool> afterSummary = null;
