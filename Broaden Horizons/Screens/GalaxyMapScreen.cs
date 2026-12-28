@@ -191,6 +191,8 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.Draw(_game._pixel, WorldToScreen(star), Color.White);
             }
 
+            DrawShipRoutes();
+
             for (int i = 0; i < _game.Planets.Length; i++)
             {
                 Vector2 pos = WorldToScreen(new Vector2(_game.Planets[i].XPos, _game.Planets[i].YPos));
@@ -228,7 +230,8 @@ namespace BroadenHorizons.Screens
             {
                 var tex = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
                 Vector2 adjustedPosition = WorldToScreen(ship.CurrentPosition);
-                _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f, Vector2.Zero, 0.05f * zoom, SpriteEffects.None, 0f);
+                _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f,
+                    new Vector2(tex.Width / 2f, tex.Height / 2f), 0.05f * zoom, SpriteEffects.None, 0f);
             }
 
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
@@ -239,6 +242,71 @@ namespace BroadenHorizons.Screens
                 hasTechTreeActions, hasTechTreeActions, _game.Textures);
 
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
+        }
+
+        private void DrawShipRoutes()
+        {
+            foreach (var ship in _game._shipManager.GetShipsInTransit())
+            {
+                if (ship.AssignedPlanet < 0 || ship.AssignedPlanet >= _game.Planets.Length ||
+                    ship.TargetPlanet < 0 || ship.TargetPlanet >= _game.Planets.Length)
+                    continue;
+
+                Planet origin = _game.Planets[ship.AssignedPlanet];
+                Planet target = _game.Planets[ship.TargetPlanet];
+                DrawDottedLine(
+                    WorldToScreen(new Vector2(origin.XPos, origin.YPos)),
+                    WorldToScreen(new Vector2(target.XPos, target.YPos)),
+                    _game.GalaxyZoom);
+            }
+        }
+
+        private void DrawDottedLine(Vector2 start, Vector2 end, float zoom)
+        {
+            Vector2 delta = end - start;
+            float length = delta.Length();
+            if (length <= 0f || zoom <= 0f) return;
+
+            Vector2 direction = delta / length;
+            int dotSize = Constants.SHIP_ROUTE_DOT_SIZE;
+            for (float distance = 0f; distance <= length; distance += Constants.SHIP_ROUTE_DOT_SPACING)
+            {
+                Vector2 position = start + direction * distance;
+                var dot = new Rectangle(
+                    (int)(position.X - dotSize / 2f),
+                    (int)(position.Y - dotSize / 2f),
+                    dotSize,
+                    dotSize);
+                _game._spriteBatch.Draw(_game._pixel, dot, Constants.SHIP_ROUTE_COLOR);
+            }
+
+            float arrowSpacing = Constants.SHIP_ROUTE_ARROW_SPACING * zoom;
+            int arrowCount = Math.Max(1, (int)Math.Ceiling(length / arrowSpacing) - 1);
+            for (int i = 1; i <= arrowCount; i++)
+            {
+                Vector2 arrowPosition = start + direction * (length * i / (arrowCount + 1));
+                DrawRouteArrow(arrowPosition, direction);
+            }
+        }
+
+        private void DrawRouteArrow(Vector2 tip, Vector2 direction)
+        {
+            Vector2 perpendicular = new(-direction.Y, direction.X);
+            float backLength = Constants.SHIP_ROUTE_ARROW_SIZE * 0.7f;
+            float halfWidth = Constants.SHIP_ROUTE_ARROW_SIZE * 0.7f;
+            Vector2 back = -direction * backLength;
+            _game._spriteBatch.DrawLine(
+                _game._pixel,
+                tip,
+                tip + back + perpendicular * halfWidth,
+                Constants.SHIP_ROUTE_COLOR,
+                Constants.SHIP_ROUTE_ARROW_THICKNESS);
+            _game._spriteBatch.DrawLine(
+                _game._pixel,
+                tip,
+                tip + back - perpendicular * halfWidth,
+                Constants.SHIP_ROUTE_COLOR,
+                Constants.SHIP_ROUTE_ARROW_THICKNESS);
         }
     }
 }

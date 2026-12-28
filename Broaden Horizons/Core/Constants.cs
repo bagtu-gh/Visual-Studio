@@ -54,6 +54,12 @@ namespace BroadenHorizons
         public const int HEX_NEIGHBOR_COUNT = 6;
         public const int NON_EXISTING_HABTITAT = -99;
         public const float PLANET_GALAXY_SCALE = 75f;
+        public const int SHIP_ROUTE_DOT_SIZE = 2;
+        public const float SHIP_ROUTE_DOT_SPACING = 20f;
+        public const float SHIP_ROUTE_ARROW_SPACING = 400f;
+        public const float SHIP_ROUTE_ARROW_SIZE = 8f;
+        public const int SHIP_ROUTE_ARROW_THICKNESS = 1;
+        public static readonly Color SHIP_ROUTE_COLOR = new(200, 100, 25, 190);
         public const int HEX_SIZE = 115;
 
         // Region tiles are drawn slightly smaller than their cell, which leaves a gap between neighbours
