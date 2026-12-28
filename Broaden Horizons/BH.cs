@@ -229,6 +229,10 @@ namespace BroadenHorizons
             Textures[TextureId.QuantumCrystals] = Content.Load<Texture2D>("images/BonusQuantumCrystals");
             Textures[TextureId.GeothermalVents] = Content.Load<Texture2D>("images/BonusGeothermalVents");
             Textures[TextureId.Gems] = Content.Load<Texture2D>("images/BonusGems");
+            Textures[TextureId.FishShoals] = Content.Load<Texture2D>("images/BonusFishShoals");
+            Textures[TextureId.TidalCurrents] = Content.Load<Texture2D>("images/BonusTidalCurrents");
+            Textures[TextureId.WildHerds] = Content.Load<Texture2D>("images/BonusWildHerds");
+            Textures[TextureId.IceCores] = Content.Load<Texture2D>("images/BonusIceCores");
 
             // Planet improvement icons: each file is named after its TextureId
             for (TextureId id = TextureId.UrbanDevelopment; id <= TextureId.GeothermalPlant; id++)

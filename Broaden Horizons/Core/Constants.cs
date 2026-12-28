@@ -177,6 +177,7 @@ namespace BroadenHorizons
 
 
         public static readonly int REGION_BONUS_MAX_PER_PLANET = 6; // Divisor for planet dimensions to get max region bonuses
+        public static readonly int REGION_BONUS_MIN_PER_PLANET = 12; // Divisor for planet dimensions to get min region bonuses
         public static readonly int MIN_REGION_BONUSES = 1;
         public static readonly int STARTING_PLANET_MIN_REGION_BONUSES = 2;
 

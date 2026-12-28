@@ -261,7 +261,13 @@ namespace BroadenHorizons
             new RegionBonus { Name = "Exotic Flora", AllowedHabitats = [HabitatTypeEnum.Forest, HabitatTypeEnum.Valley], BonusType = ResourceType.Food, BaseBonus = 2, RarityWeight = 30, TextureId = TextureId.ExoticFlora },
             new RegionBonus { Name = "Quantum Crystals", AllowedHabitats = [HabitatTypeEnum.Arctic, HabitatTypeEnum.Ruins], BonusType = ResourceType.Science, BaseBonus = 3, RarityWeight = 15, TextureId = TextureId.QuantumCrystals },
             new RegionBonus { Name = "Geothermal Vents", AllowedHabitats = [HabitatTypeEnum.Volcano], BonusType = ResourceType.Energy, BaseBonus = 2, RarityWeight = 25, TextureId = TextureId.GeothermalVents },
-            new RegionBonus { Name = "Gems", AllowedHabitats = [HabitatTypeEnum.Volcano, HabitatTypeEnum.Ruins], BonusType = ResourceType.Materials, BaseBonus = 3, RarityWeight = 8, TextureId = TextureId.Gems }
+            new RegionBonus { Name = "Gems", AllowedHabitats = [HabitatTypeEnum.Volcano, HabitatTypeEnum.Ruins], BonusType = ResourceType.Materials, BaseBonus = 3, RarityWeight = 15, TextureId = TextureId.Gems },
+
+            // New entries go at the end: saved games refer to bonuses by their position in this list
+            new RegionBonus { Name = "Fish Shoals", AllowedHabitats = [HabitatTypeEnum.Ocean], BonusType = ResourceType.Food, BaseBonus = 2, RarityWeight = 45, TextureId = TextureId.FishShoals },
+            new RegionBonus { Name = "Tidal Currents", AllowedHabitats = [HabitatTypeEnum.Ocean], BonusType = ResourceType.Energy, BaseBonus = 1, RarityWeight = 40, TextureId = TextureId.TidalCurrents },
+            new RegionBonus { Name = "Wild Herds", AllowedHabitats = [HabitatTypeEnum.Prairie], BonusType = ResourceType.Food, BaseBonus = 2, RarityWeight = 40, TextureId = TextureId.WildHerds },
+            new RegionBonus { Name = "Ice Cores", AllowedHabitats = [HabitatTypeEnum.Arctic], BonusType = ResourceType.Science, BaseBonus = 1, RarityWeight = 60, TextureId = TextureId.IceCores }
         ];
 
         public static void AssignTechPositions()

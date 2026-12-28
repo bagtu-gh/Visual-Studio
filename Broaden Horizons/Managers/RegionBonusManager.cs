@@ -43,7 +43,9 @@ namespace BroadenHorizons
 
             // For starting planet, ensure minimum bonuses
             int minBonuses = isStartingPlanet ? Constants.STARTING_PLANET_MIN_REGION_BONUSES : Constants.MIN_REGION_BONUSES;
-            int targetBonuses = Math.Max(minBonuses, _rand.Next(0, maxBonuses + 1));
+            // Bigger planets also guarantee more bonuses
+            minBonuses = Math.Max(minBonuses, planet.Dimens / Constants.REGION_BONUS_MIN_PER_PLANET);
+            int targetBonuses = _rand.Next(minBonuses, Math.Max(minBonuses, maxBonuses) + 1);
 
             // Get all valid habitat regions
             List<int> validRegions = new List<int>();
@@ -103,7 +105,9 @@ namespace BroadenHorizons
                 selectedBonusIndices.Add(selectedBonusIndex);
                 validRegions.Remove(region);
 
-                System.Diagnostics.Debug.WriteLine($"Placed {selectedBonus.Name} in Region {region} on {planet.Name}");
+                string habitatName = _HabitatTypes[Math.Abs(planet.Habitat[region])].Name;
+                System.Diagnostics.Debug.WriteLine(
+                    $"Placed {selectedBonus.Name} in region ID {region} ({habitatName}) on {planet.Name}");
             }
             System.Diagnostics.Debug.WriteLine($"Assigned {selectedBonusIndices.Count} bonuses to {planet.Name} (Target: {targetBonuses}, Max: {maxBonuses})");
         }
