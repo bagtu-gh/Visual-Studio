@@ -23,7 +23,6 @@ namespace BroadenHorizons
                     .Select(i => $"  {i.Name} ({i.AllowedHabitat}): {Functions.FormatYield(i.FoodProd, i.MatProd, i.SciProd, i.EnergyProd)}"));
             }
 
-            lines.Add($"Cost: {unit.FoodCost} Food, {unit.MatCost} Materials, {unit.PopCost} population");
             lines.Add($"Ready in {unit.RecruitTurns} turns. Upkeep: {unit.FoodMaint} Food, {unit.MatMaint} Materials per turn");
             return string.Join("\n", lines);
         }
