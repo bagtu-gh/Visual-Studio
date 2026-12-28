@@ -162,9 +162,12 @@ namespace BroadenHorizons.Screens
                                 _game.requireMouseRelease = true;
                                 break;
                             }
-                            if (_game.Planets[i].Status == PlanetStatus.Unexplored)
+                            if (_game.Planets[i].Status == PlanetStatus.Unexplored || _game.Planets[i].Status == PlanetStatus.ProbeEnRoute)
                             {
-                                _game._messageManager.Show($"{_game.Planets[i].Name} is not explored yet", MessageType.Info, null, "INFO");
+                                string message = _game.Planets[i].Status == PlanetStatus.ProbeEnRoute
+                                    ? $"A probe is traveling to {_game.Planets[i].Name}"
+                                    : $"{_game.Planets[i].Name} is not explored yet";
+                                _game._messageManager.Show(message, MessageType.Info, null, "INFO");
                                 break;
                             }
                         }
