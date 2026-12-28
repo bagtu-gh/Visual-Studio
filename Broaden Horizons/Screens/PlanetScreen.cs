@@ -342,16 +342,20 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.DrawString(_game._bitmapFont, $"Recruitable Units/Ships", new Vector2(Constants.RECRUIT_MENU_X, Constants.TOP_BAR_HEIGHT + Constants.UNIT_MENU_PADDING), Color.White);
 
                 // Units first, then ships (same order the click handling uses)
-                var recruitRows = new List<(Texture2D icon, string name, string cost)>();
+                Planet planet = _game.Planets[_game.CurrentPlanet];
+                var recruitRows = new List<(Texture2D icon, string name, string cost, bool affordable)>();
                 foreach (int unitIndex in UnitManager.GetAvailableUnitTypes(_game.Techs))
                 {
                     UnitType unit = _game.UnitTypes[unitIndex];
-                    recruitRows.Add((_game.Textures[unit.TextureId], unit.Name, $"Food: {unit.FoodCost} Mat: {unit.MatCost} Pop: {unit.PopCost}"));
+                    bool affordable = planet.Food >= unit.FoodCost &&
+                                      planet.Mat >= unit.MatCost &&
+                                      Functions.GetPlanetPopulation(planet, PopulationAllocationType.Unassigned) >= unit.PopCost;
+                    recruitRows.Add((_game.Textures[unit.TextureId], unit.Name, $"Food: {unit.FoodCost} Mat: {unit.MatCost} Pop: {unit.PopCost}", affordable));
                 }
                 foreach (int shipIndex in _game._shipManager.GetAvailableShipTypes())
                 {
                     ShipType ship = _game.Ships[shipIndex];
-                    recruitRows.Add((_game.Textures[ship.TextureId], ship.Name, $"Material: {ship.MatCost}"));
+                    recruitRows.Add((_game.Textures[ship.TextureId], ship.Name, $"Material: {ship.MatCost}", planet.Mat >= ship.MatCost));
                 }
 
                 BeginMenuClip(RECRUIT_PANEL_X, Constants.SCREEN_WIDTH - RECRUIT_PANEL_X);
@@ -359,7 +363,7 @@ namespace BroadenHorizons.Screens
                 {
                     float rowTop = Constants.UNIT_MENU_START_Y + i * Constants.UNIT_MENU_ROW_HEIGHT - _recruitMenuScroll;
                     if (rowTop + Constants.UNIT_MENU_ROW_HEIGHT < Constants.UNIT_MENU_START_Y || rowTop > Constants.SCREEN_HEIGHT) continue;
-                    DrawRecruitRow(recruitRows[i].icon, new Vector2(Constants.RECRUIT_MENU_X, rowTop), recruitRows[i].name, recruitRows[i].cost);
+                    DrawRecruitRow(recruitRows[i].icon, new Vector2(Constants.RECRUIT_MENU_X, rowTop), recruitRows[i].name, recruitRows[i].cost, recruitRows[i].affordable);
                 }
                 DrawMenuScrollBar(Constants.SCREEN_WIDTH - SCROLLBAR_INSET, recruitRows.Count, _recruitMenuScroll);
                 EndMenuClip();
@@ -503,15 +507,16 @@ namespace BroadenHorizons.Screens
         }
 
         // Icon on the left, name and cost on two lines
-        private void DrawRecruitRow(Texture2D icon, Vector2 pos, string name, string cost)
+        private void DrawRecruitRow(Texture2D icon, Vector2 pos, string name, string cost, bool affordable)
         {
             float scale = MENU_ROW_CONTENT / (float)icon.Height;
-            _game._spriteBatch.Draw(icon, pos, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+            Color color = affordable ? Color.White : Color.Gray;
+            _game._spriteBatch.Draw(icon, pos, null, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             float textX = icon.Width * scale + Constants.UNIT_MENU_PADDING;
             float middle = MENU_ROW_CONTENT / 2f;
             float lineHeight = _game._bitmapFont.MeasureString("X").Height;
-            _game._spriteBatch.DrawString(_game._bitmapFont, name, pos + new Vector2(textX, middle - lineHeight), Color.White);
-            _game._spriteBatch.DrawString(_game._bitmapFont, cost, pos + new Vector2(textX, middle), Color.White);
+            _game._spriteBatch.DrawString(_game._bitmapFont, name, pos + new Vector2(textX, middle - lineHeight), color);
+            _game._spriteBatch.DrawString(_game._bitmapFont, cost, pos + new Vector2(textX, middle), color);
         }
 
         // Thin scroll bar, only drawn when the content does not fit
