@@ -60,6 +60,11 @@ namespace BroadenHorizons
         public const float HEX_TILE_SCALE = 0.99f;
         public const int HEX_BORDER_WIDTH = 3;
         public static readonly Color HEX_BORDER_COLOR = new(14, 18, 32);
+        public static readonly Color REGION_HIGHLIGHT_EXPLORE = Color.Red;
+        public static readonly Color REGION_HIGHLIGHT_MOVE = Color.CornflowerBlue;
+        public static readonly Color REGION_HIGHLIGHT_ACTION = Color.LimeGreen;
+        public static readonly Color REGION_HIGHLIGHT_LEAVE_IMPROVEMENT = Color.Red;
+        public static readonly Color REGION_HIGHLIGHT_SELECTED = new(255, 215, 0);
 
         // Layout inside a region hexagon: icon sizes, and vertical offsets from its centre.
         // Top: region bonus. Middle: improvement and its worker. Lower: other units. Bottom: region number.

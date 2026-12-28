@@ -376,18 +376,64 @@ namespace BroadenHorizons.Screens
 
         private void DrawRegionHighlights(Planet planet)
         {
+            Unit selectedUnit = _interaction.SelectedUnitId >= 0
+                ? _game._unitManager.GetUnitById(_interaction.SelectedUnitId)
+                : null;
+
             foreach (int region in _interaction.PossibleDestinations)
             {
                 if (region != _interaction.SelectedRegion)
-                    UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(region), Constants.HEX_SIZE / 2f, Color.Red);
+                {
+                    Color? highlightColor = GetDestinationHighlightColor(planet, selectedUnit, region);
+                    if (highlightColor.HasValue)
+                    {
+                        UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(region),
+                            Constants.HEX_SIZE / 2f, highlightColor.Value);
+                    }
+                }
+            }
+
+            if (selectedUnit?.Status == UnitStatus.InImprovement &&
+                planet.OccupiedByUnit[selectedUnit.Region] == selectedUnit.ID)
+            {
+                UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selectedUnit.Region),
+                    Constants.HEX_SIZE / 2f, Constants.REGION_HIGHLIGHT_LEAVE_IMPROVEMENT);
             }
 
             int selected = _interaction.SelectedRegion;
             if (selected < 0 || (selected > 0 && planet.Habitat[selected] == Constants.NON_EXISTING_HABTITAT)) return;
 
-            Color gold = new(255, 215, 0);
-            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected), Constants.HEX_SIZE / 2f + 4f, gold);
-            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected), Constants.HEX_SIZE / 2f, gold);
+            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected),
+                Constants.HEX_SIZE / 2f + 4f, Constants.REGION_HIGHLIGHT_SELECTED);
+            UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(selected),
+                Constants.HEX_SIZE / 2f, Constants.REGION_HIGHLIGHT_SELECTED);
+        }
+
+        private Color? GetDestinationHighlightColor(Planet planet, Unit unit, int region)
+        {
+            if (unit == null) return null;
+
+            if (unit.Type == UnitTypeEnum.Explorers)
+            {
+                return planet.Habitat[region] < 0
+                    ? Constants.REGION_HIGHLIGHT_EXPLORE
+                    : Constants.REGION_HIGHLIGHT_MOVE;
+            }
+
+            if (region != unit.Region)
+                return Constants.REGION_HIGHLIGHT_MOVE;
+
+            if (unit.Type == UnitTypeEnum.Builders)
+            {
+                int planetIndex = _game.CurrentPlanet;
+                bool canBuild = _game._planetActions.GetBuildableImprovements(planetIndex, region)
+                    .Any(index => _game._planetActions.CanBuildImprovement(planetIndex, index).Success);
+                return canBuild ? Constants.REGION_HIGHLIGHT_ACTION : null;
+            }
+
+            return _game._planetActions.GetOrderFor(unit, region) == UnitOrder.Occupy
+                ? Constants.REGION_HIGHLIGHT_ACTION
+                : null;
         }
 
         private Vector2 RegionCenter(int region) => new(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);

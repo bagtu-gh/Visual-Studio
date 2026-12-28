@@ -19,6 +19,7 @@ namespace BroadenHorizons.Screens
         }
 
         public int SelectedRegion => _selectedRegion;
+        public int SelectedUnitId => _selectedUnitId;
         public List<int> PossibleDestinations => _possibleDestinations;
 
         public void Reset()
@@ -31,6 +32,7 @@ namespace BroadenHorizons.Screens
         private void ClearUnitSelection()
         {
             _selectedUnitId = -1;
+            _selectedRegion = -1;
             _possibleDestinations.Clear();
         }
 
