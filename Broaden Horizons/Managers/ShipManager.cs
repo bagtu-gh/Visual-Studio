@@ -12,23 +12,39 @@ namespace BroadenHorizons
         private readonly List<Tech> _techs = techs;
         private readonly MessageManager _messageManager = messageManager;
         private readonly List<Ship> _ships = new List<Ship>();
+        private readonly Dictionary<ShipTypeEnum, int> _nextShipNumbers = new();
 
         // Save/Load Support
         public IReadOnlyList<Ship> Ships => _ships;             // Read-only access
-        public void SetShipsAndId(List<Ship> ships)  // For restoring
+        public IReadOnlyDictionary<ShipTypeEnum, int> NextShipNumbers => _nextShipNumbers;
+        public void SetShipsAndId(
+            List<Ship> ships,
+            IReadOnlyDictionary<ShipTypeEnum, int> nextShipNumbers)
         {
             _ships.Clear();
             if (ships != null) _ships.AddRange(ships);
+
+            _nextShipNumbers.Clear();
+            if (nextShipNumbers != null)
+            {
+                foreach (var (type, number) in nextShipNumbers)
+                {
+                    if (number > 0)
+                        _nextShipNumbers[type] = number;
+                }
+            }
         }
 
         public void StartingShips(int planetId, int numberOfProbes)
         {
+            ShipType probeType = GameData.ShipTypesByType[ShipTypeEnum.Probe];
             for (int i = 1; i <= numberOfProbes; i++)
             {
+                int number = AllocateShipNameNumber(probeType);
                 _ships.Add(new Ship
                 {
                     ID = runtime.AllocateId(),
-                    Name = $"Probe {i}",
+                    Name = $"{probeType.Name} {number}",
                     TypeIndex = ShipTypeEnum.Probe,
                     AssignedPlanet = planetId,
                     Status = ShipStatus.Docked,
@@ -88,10 +104,7 @@ namespace BroadenHorizons
         {
             _planets[planetId].Mat -= st.MatCost;
 
-            // Unique, per-type number (the old name used the id counter after it had been incremented).
-            int number = 1;
-            while (_ships.Any(s => s.Name == $"{st.Name} {number}"))
-                number++;
+            int number = AllocateShipNameNumber(st);
 
             Ship ship = new Ship
             {
@@ -110,6 +123,18 @@ namespace BroadenHorizons
                 ID = ship.ID,
                 ActionType = ActionType.BuildingShip
             });
+        }
+
+        private int AllocateShipNameNumber(ShipType shipType)
+        {
+            if (!_nextShipNumbers.TryGetValue(shipType.Type, out int number))
+                number = 1;
+
+            while (_ships.Any(ship => ship.Name == $"{shipType.Name} {number}"))
+                number++;
+
+            _nextShipNumbers[shipType.Type] = number + 1;
+            return number;
         }
 
         public List<string> ProcessEndTurn(int currentTurn)

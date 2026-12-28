@@ -48,7 +48,7 @@ namespace BroadenHorizons
             var startingUnit = new Unit
             {
                 ID = runtime.AllocateId(),
-                Name = "Explorer",
+                Name = _unitTypesByType[UnitTypeEnum.Explorers].Name,
                 Type = UnitTypeEnum.Explorers,
                 Planet = PlanetId,
                 Region = 0,

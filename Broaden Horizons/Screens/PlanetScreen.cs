@@ -327,7 +327,7 @@ namespace BroadenHorizons.Screens
                     ShipType shipType = GameData.ShipTypesByType[ship.TypeIndex];
                     bool inactive = ship.Status == ShipStatus.UnderConstruction || ship.Status == ShipStatus.InTransit;
                     texture = _game.Textures[shipType.TextureId];
-                    label = shipType.Name;
+                    label = string.IsNullOrEmpty(ship.Name) ? shipType.Name : ship.Name;
                     iconColor = inactive ? Color.Gray : Color.White;
                     textColor = inactive ? Color.Gray : Color.White;
                 }

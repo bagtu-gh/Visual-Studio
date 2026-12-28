@@ -56,6 +56,7 @@ namespace BroadenHorizons
 
             // Ships
             public List<Ship> Ships { get; set; } = new List<Ship>();
+            public Dictionary<ShipTypeEnum, int> NextShipNumbers { get; set; }
         }
 
         internal const int CurrentSaveVersion = 5;
@@ -272,6 +273,7 @@ namespace BroadenHorizons
 
                 // === SHIPS ===
                 Ships = new List<Ship>(_shipManager.Ships ?? new List<Ship>()),
+                NextShipNumbers = _shipManager.NextShipNumbers.ToDictionary(pair => pair.Key, pair => pair.Value),
             };
         }
 
@@ -375,7 +377,7 @@ namespace BroadenHorizons
             }
 
             // 9) Restore ships and units (managers already recreated in InitializeBasicData)
-            _shipManager.SetShipsAndId(state.Ships);
+            _shipManager.SetShipsAndId(state.Ships, state.NextShipNumbers);
             _unitManager.SetUnitsAndId(state.Units);
             State.NextId = state.NextID;
             Settings.TurnLimit = state.TurnLimit;
