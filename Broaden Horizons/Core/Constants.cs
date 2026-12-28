@@ -9,6 +9,7 @@ namespace BroadenHorizons
     {
         public const int SCREEN_WIDTH = 1600;
         public const int SCREEN_HEIGHT = 900;
+        public const int MOUSE_WHEEL_NOTCH = 120;             // scroll wheel units in one notch
 
 
         // Galaxy map dimensions for each size option (all 16:9, none smaller than the window)

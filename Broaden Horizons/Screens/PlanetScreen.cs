@@ -21,6 +21,11 @@ namespace BroadenHorizons.Screens
 
         private static readonly Rectangle SpecialistsButton = new Rectangle(320, Constants.TOP_BAR_HEIGHT + 10, 200, 40);
 
+        private const int RECRUIT_PANEL_X = Constants.RECRUIT_MENU_X - 5;   // clipping and mouse wheel zone
+        private const int RECRUIT_CLICK_WIDTH = 200;
+        private const int SCROLLBAR_INSET = Constants.SCROLLBAR_WIDTH + 2;   // from the right edge of its panel
+        private const int MENU_ROW_CONTENT = Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING;
+
         public PlanetScreen(BH game)
         {
             _game = game;
@@ -66,11 +71,11 @@ namespace BroadenHorizons.Screens
             int wheel = mouse.ScrollWheelValue - _game._prevMouse.ScrollWheelValue;
             if (wheel != 0 && mouse.Y >= Constants.UNIT_MENU_START_Y)
             {
-                // 120 units per wheel notch = one row
-                float delta = wheel / 120f * Constants.UNIT_MENU_ROW_HEIGHT;
+                // one wheel notch = one row
+                float delta = wheel / (float)Constants.MOUSE_WHEEL_NOTCH * Constants.UNIT_MENU_ROW_HEIGHT;
                 if (mouse.X < Constants.UNIT_MENU_PANEL_WIDTH)
                     _unitMenuScroll -= delta;
-                else if (mouse.X >= Constants.RECRUIT_MENU_X - 5)
+                else if (mouse.X >= RECRUIT_PANEL_X)
                     _recruitMenuScroll -= delta;
             }
 
@@ -142,7 +147,7 @@ namespace BroadenHorizons.Screens
                 _interaction.OnSpecialistsClicked();
             }
             // Left menu (units and ships on the planet): only the icon column reacts
-            else if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_ROW_HEIGHT + Constants.UNIT_MENU_X - Constants.UNIT_MENU_PADDING)
+            else if (mouse.X >= Constants.UNIT_MENU_X && mouse.X <= Constants.UNIT_MENU_X + MENU_ROW_CONTENT)
             {
                 int rows = _game._unitManager.GetUnitsOnPlanet(_game.CurrentPlanet).Count +
                            _game._shipManager.GetShipsOnPlanet(_game.CurrentPlanet).Count;
@@ -150,7 +155,7 @@ namespace BroadenHorizons.Screens
                 {
                     float rowTop = Constants.UNIT_MENU_START_Y + Constants.UNIT_MENU_ROW_HEIGHT * i - _unitMenuScroll;
                     // rows scrolled above the menu area are clipped, so they must not react to clicks either
-                    if (mouse.Y >= Constants.UNIT_MENU_START_Y && mouse.Y >= rowTop && mouse.Y <= rowTop + Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING)
+                    if (mouse.Y >= Constants.UNIT_MENU_START_Y && mouse.Y >= rowTop && mouse.Y <= rowTop + MENU_ROW_CONTENT)
                     {
                         _interaction.OnUnitMenuRowClicked(i);
                         break;
@@ -158,7 +163,7 @@ namespace BroadenHorizons.Screens
                 }
             }
             // Right menu (recruitable units and ships), only on your own planets
-            else if (mouse.X >= Constants.RECRUIT_MENU_X && mouse.X <= Constants.RECRUIT_MENU_X + 200 && _game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
+            else if (mouse.X >= Constants.RECRUIT_MENU_X && mouse.X <= Constants.RECRUIT_MENU_X + RECRUIT_CLICK_WIDTH && _game.Planets[_game.CurrentPlanet].Status == PlanetStatus.Owned)
             {
                 if (mouse.Y < Constants.UNIT_MENU_START_Y) return;
                 int index = (int)((mouse.Y - Constants.UNIT_MENU_START_Y + _recruitMenuScroll) / Constants.UNIT_MENU_ROW_HEIGHT);
@@ -328,7 +333,7 @@ namespace BroadenHorizons.Screens
                 }
                 DrawMenuRow(texture, new Vector2(Constants.UNIT_MENU_X, rowTop), iconColor, label, textColor);
             }
-            DrawMenuScrollBar(Constants.UNIT_MENU_PANEL_WIDTH - 8, totalUnits + totalShips, _unitMenuScroll);
+            DrawMenuScrollBar(Constants.UNIT_MENU_PANEL_WIDTH - SCROLLBAR_INSET, totalUnits + totalShips, _unitMenuScroll);
             EndMenuClip();
 
             //Draw recruit units menu
@@ -349,14 +354,14 @@ namespace BroadenHorizons.Screens
                     recruitRows.Add((_game.Textures[ship.TextureId], ship.Name, $"Material: {ship.MatCost}"));
                 }
 
-                BeginMenuClip(Constants.RECRUIT_MENU_X - 5, Constants.SCREEN_WIDTH - (Constants.RECRUIT_MENU_X - 5));
+                BeginMenuClip(RECRUIT_PANEL_X, Constants.SCREEN_WIDTH - RECRUIT_PANEL_X);
                 for (int i = 0; i < recruitRows.Count; i++)
                 {
                     float rowTop = Constants.UNIT_MENU_START_Y + i * Constants.UNIT_MENU_ROW_HEIGHT - _recruitMenuScroll;
                     if (rowTop + Constants.UNIT_MENU_ROW_HEIGHT < Constants.UNIT_MENU_START_Y || rowTop > Constants.SCREEN_HEIGHT) continue;
                     DrawRecruitRow(recruitRows[i].icon, new Vector2(Constants.RECRUIT_MENU_X, rowTop), recruitRows[i].name, recruitRows[i].cost);
                 }
-                DrawMenuScrollBar(Constants.SCREEN_WIDTH - 8, recruitRows.Count, _recruitMenuScroll);
+                DrawMenuScrollBar(Constants.SCREEN_WIDTH - SCROLLBAR_INSET, recruitRows.Count, _recruitMenuScroll);
                 EndMenuClip();
             }
             // Draw tooltip
@@ -488,22 +493,22 @@ namespace BroadenHorizons.Screens
         // Icon on the left, one line of text vertically centred
         private void DrawMenuRow(Texture2D icon, Vector2 pos, Color iconColor, string text, Color textColor)
         {
-            float scale = ((float)Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING) / icon.Height;
+            float scale = MENU_ROW_CONTENT / (float)icon.Height;
             _game._spriteBatch.Draw(icon, pos, null, iconColor, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             float textHeight = _game._bitmapFont.MeasureString(text).Height;
             Vector2 textPos = new Vector2(
                 pos.X + icon.Width * scale + Constants.UNIT_MENU_PADDING,
-                pos.Y + (Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING - textHeight) / 2f);
+                pos.Y + (MENU_ROW_CONTENT - textHeight) / 2f);
             _game._spriteBatch.DrawString(_game._bitmapFont, text, textPos, textColor);
         }
 
         // Icon on the left, name and cost on two lines
         private void DrawRecruitRow(Texture2D icon, Vector2 pos, string name, string cost)
         {
-            float scale = ((float)Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING) / icon.Height;
+            float scale = MENU_ROW_CONTENT / (float)icon.Height;
             _game._spriteBatch.Draw(icon, pos, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
             float textX = icon.Width * scale + Constants.UNIT_MENU_PADDING;
-            float middle = (Constants.UNIT_MENU_ROW_HEIGHT - Constants.UNIT_MENU_PADDING) / 2f;
+            float middle = MENU_ROW_CONTENT / 2f;
             float lineHeight = _game._bitmapFont.MeasureString("X").Height;
             _game._spriteBatch.DrawString(_game._bitmapFont, name, pos + new Vector2(textX, middle - lineHeight), Color.White);
             _game._spriteBatch.DrawString(_game._bitmapFont, cost, pos + new Vector2(textX, middle), Color.White);

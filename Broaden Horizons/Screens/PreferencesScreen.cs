@@ -18,6 +18,7 @@ namespace BroadenHorizons.Screens
         private const int BUTTON_WIDTH = 150;
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
+        private const int PLANET_LABEL_Y = 130;
         private const int PLANET_BUTTONS_Y = 180;
         private const int DIFFICULTY_CARDS_Y = 320;
         private const int DIFFICULTY_CARD_HEIGHT = 220;
@@ -50,7 +51,7 @@ namespace BroadenHorizons.Screens
             {
                 for (int i = 0; i < _densityOptions.Length; i++)
                 {
-                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+                    var rect = GetDensityButtonBounds(i);
                     if (rect.Contains(mouse.Position))
                     {
                         _pending.Density = _densityOptions[i];
@@ -88,7 +89,7 @@ namespace BroadenHorizons.Screens
 
                 for (int i = 0; i < _eventOptions.Length; i++)
                 {
-                    var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+                    var rect = GetEventButtonBounds(i);
                     if (rect.Contains(mouse.Position))
                     {
                         _pending.EventsEnabled = _eventOptions[i];
@@ -96,7 +97,7 @@ namespace BroadenHorizons.Screens
                     }
                 }
 
-                var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var startGameButton = StartButtonBounds;
                 if (startGameButton.Contains(mouse.Position))
                 {
                     StartGame();
@@ -109,6 +110,14 @@ namespace BroadenHorizons.Screens
             }
         }
 
+        private static Rectangle GetDensityButtonBounds(int index) =>
+            new(LEFT_MARGIN + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        private static Rectangle GetEventButtonBounds(int index) =>
+            new(LEFT_MARGIN + index * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        private static Rectangle StartButtonBounds => new((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+
         private static Rectangle GetMapSizeButtonBounds(int index) =>
             new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
 
@@ -117,7 +126,8 @@ namespace BroadenHorizons.Screens
 
         private Rectangle GetDifficultyCardBounds(int index)
         {
-            int cardWidth = (Constants.SCREEN_WIDTH - LEFT_MARGIN * 2 - DIFFICULTY_CARD_SPACING * 2) / 3;
+            int count = _difficultyOptions.Length;
+            int cardWidth = (Constants.SCREEN_WIDTH - LEFT_MARGIN * 2 - DIFFICULTY_CARD_SPACING * (count - 1)) / count;
             return new Rectangle(
                 LEFT_MARGIN + index * (cardWidth + DIFFICULTY_CARD_SPACING),
                 DIFFICULTY_CARDS_Y,
@@ -150,15 +160,15 @@ namespace BroadenHorizons.Screens
             _game._spriteBatch.DrawString(_game._bitmapFontBig, title, new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, 50), Constants.UI_TEXT);
 
             string densityLabel = $"Planet Density ({_pending.PlanetsForDensity} planets)";
-            _game._spriteBatch.DrawString(_game._bitmapFont, densityLabel, new Vector2(LEFT_MARGIN, 130), Constants.UI_MUTED);
+            _game._spriteBatch.DrawString(_game._bitmapFont, densityLabel, new Vector2(LEFT_MARGIN, PLANET_LABEL_Y), Constants.UI_MUTED);
 
             for (int i = 0; i < _densityOptions.Length; i++)
             {
-                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var rect = GetDensityButtonBounds(i);
                 DrawOption(rect, _densityOptions[i].ToString(), _pending.Density == _densityOptions[i]);
             }
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, 130), Constants.UI_MUTED);
+            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, PLANET_LABEL_Y), Constants.UI_MUTED);
             for (int i = 0; i < _mapSizeOptions.Length; i++)
             {
                 bool selected = _pending.MapSize == _mapSizeOptions[i];
@@ -211,7 +221,7 @@ namespace BroadenHorizons.Screens
             for (int i = 0; i < _eventOptions.Length; i++)
             {
                 string label = _eventOptions[i] ? "On" : "Off";
-                var rect = new Rectangle(LEFT_MARGIN + i * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+                var rect = GetEventButtonBounds(i);
                 bool selected = _pending.EventsEnabled == _eventOptions[i];
                 DrawOption(rect, label, selected);
             }
@@ -224,7 +234,7 @@ namespace BroadenHorizons.Screens
             float goalWidth = _game._bitmapFont.MeasureString(goal).Width;
             _game._spriteBatch.DrawString(_game._bitmapFont, goal, new Vector2((int)(Constants.SCREEN_WIDTH - goalWidth) / 2, 705), Constants.UI_TEXT);
 
-            var startGameButton = new Rectangle((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            var startGameButton = StartButtonBounds;
             UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, startGameButton, "Start Game", Constants.UI_START_BUTTON,
                 _game._bitmapFont, outlineColor: Constants.UI_TEXT);
         }

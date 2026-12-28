@@ -7,6 +7,8 @@ namespace BroadenHorizons.Screens
 {
     public class MainMenuScreen
     {
+        private const int BUTTON_COUNT = 4;
+
         private readonly BH _game;
 
         public MainMenuScreen(BH game)
@@ -35,14 +37,10 @@ namespace BroadenHorizons.Screens
 
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
-                int buttonYStart = Constants.SCREEN_HEIGHT - Constants.MENU_BUTTON_BOTTOM_MARGIN - Constants.MENU_BUTTON_HEIGHT;
-                int totalButtonWidth = 4 * Constants.MENU_BUTTON_WIDTH + 3 * Constants.MENU_BUTTON_SPACING;
-                int buttonXStart = (Constants.SCREEN_WIDTH - totalButtonWidth) / 2;
-
-                Rectangle newGameButton = new Rectangle(buttonXStart, buttonYStart, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
-                Rectangle loadGameButton = new Rectangle(buttonXStart + Constants.MENU_BUTTON_WIDTH + Constants.MENU_BUTTON_SPACING, buttonYStart, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
-                Rectangle saveGameButton = new Rectangle(buttonXStart + 2 * (Constants.MENU_BUTTON_WIDTH + Constants.MENU_BUTTON_SPACING), buttonYStart, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
-                Rectangle exitGameButton = new Rectangle(buttonXStart + 3 * (Constants.MENU_BUTTON_WIDTH + Constants.MENU_BUTTON_SPACING), buttonYStart, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
+                Rectangle newGameButton = ButtonBounds(0);
+                Rectangle loadGameButton = ButtonBounds(1);
+                Rectangle saveGameButton = ButtonBounds(2);
+                Rectangle exitGameButton = ButtonBounds(3);
 
                 if (newGameButton.Contains(mouse.Position))
                 {
@@ -88,6 +86,15 @@ namespace BroadenHorizons.Screens
             }
         }
 
+        // Used both to draw the buttons and to detect clicks on them
+        private static Rectangle ButtonBounds(int index)
+        {
+            int totalWidth = BUTTON_COUNT * Constants.MENU_BUTTON_WIDTH + (BUTTON_COUNT - 1) * Constants.MENU_BUTTON_SPACING;
+            int x = (Constants.SCREEN_WIDTH - totalWidth) / 2 + index * (Constants.MENU_BUTTON_WIDTH + Constants.MENU_BUTTON_SPACING);
+            int y = Constants.SCREEN_HEIGHT - Constants.MENU_BUTTON_BOTTOM_MARGIN - Constants.MENU_BUTTON_HEIGHT;
+            return new Rectangle(x, y, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
+        }
+
         public void Draw(GameTime gameTime)
         {
             _game.GraphicsDevice.Clear(Constants.BACKGROUND_COLOR);
@@ -101,15 +108,10 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.Draw(_game._logoTexture, logoPosition, null, Color.White, 0f, Vector2.Zero, Constants.SCREEN_WIDTH / _game._logoTexture.Width, SpriteEffects.None, 0f);
             }
 
-            int buttonYStart = Constants.SCREEN_HEIGHT - Constants.MENU_BUTTON_BOTTOM_MARGIN - Constants.MENU_BUTTON_HEIGHT;
-            int totalButtonWidth = 4 * Constants.MENU_BUTTON_WIDTH + 3 * Constants.MENU_BUTTON_SPACING;
-            int buttonXStart = (Constants.SCREEN_WIDTH - totalButtonWidth) / 2;
-
             string[] buttonLabels = ["New Game", "Load Game", "Save Game", "Exit Game"];
             for (int i = 0; i < buttonLabels.Length; i++)
             {
-                int x = buttonXStart + i * (Constants.MENU_BUTTON_WIDTH + Constants.MENU_BUTTON_SPACING);
-                Rectangle buttonRect = new Rectangle(x, buttonYStart, Constants.MENU_BUTTON_WIDTH, Constants.MENU_BUTTON_HEIGHT);
+                Rectangle buttonRect = ButtonBounds(i);
                 bool isSaveDisabled = i == 2 && _game.PrevState == BH.GameState.MainMenu;
                 Color buttonColor = isSaveDisabled ? Color.Gray : (buttonRect.Contains(_game.mousePos) ? Constants.MenuSelectedColor : Constants.MenuNonSelectedColor);
                 UIHelpers.DrawRoundedButton(

@@ -8,6 +8,9 @@ namespace BroadenHorizons.Screens
 {
     public class GalaxyMapScreen
     {
+        private const int OWNER_RING_MARGIN = 2;
+        private const int OWNER_RING_SIDES = 20;
+
         private readonly BH _game;
 
         public GalaxyMapScreen(BH game)
@@ -39,8 +42,7 @@ namespace BroadenHorizons.Screens
 
             Vector2 cursor = new Vector2(mouse.X, mouse.Y);
             Vector2 anchor = ScreenToWorld(cursor);
-            // 120 units per wheel notch
-            float factor = MathF.Pow(Constants.GALAXY_ZOOM_STEP, wheel / 120f);
+            float factor = MathF.Pow(Constants.GALAXY_ZOOM_STEP, wheel / (float)Constants.MOUSE_WHEEL_NOTCH);
             _game.GalaxyZoom = MathHelper.Clamp(_game.GalaxyZoom * factor, MinZoom, Constants.GALAXY_MAX_ZOOM);
             _game.ScrollOffset = anchor - cursor / _game.GalaxyZoom;
         }
@@ -197,12 +199,12 @@ namespace BroadenHorizons.Screens
                 }
                 if (_game.Planets[i].Status == PlanetStatus.Owned)
                 {
-                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + 2, 20, Color.White);
+                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + OWNER_RING_MARGIN, OWNER_RING_SIDES, Color.White);
                 }
 
                 if (_game.Planets[i].Status == PlanetStatus.Explored)
                 {
-                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + 2, 20, Color.OrangeRed);
+                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + OWNER_RING_MARGIN, OWNER_RING_SIDES, Color.OrangeRed);
                 }
 
                 string planetName = _game.Planets[i].Name;

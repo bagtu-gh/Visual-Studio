@@ -6,6 +6,10 @@ namespace BroadenHorizons.Screens
 {
     public class SaveLoadScreen
     {
+        private const int SLOTS_TOP = 180;
+        private const int SLOT_HEIGHT = 110;
+        private const int SLOT_SPACING = 18;
+
         private readonly BH _game;
 
         public SaveLoadScreen(BH game)
@@ -165,11 +169,9 @@ namespace BroadenHorizons.Screens
         private static Rectangle GetSlotRect(int slotIndex)
         {
             int slotWidth = 700;
-            int slotHeight = 110;
-            int slotSpacing = 18;
             int x = (Constants.SCREEN_WIDTH - slotWidth) / 2;
-            int y = 180 + slotIndex * (slotHeight + slotSpacing);
-            return new Rectangle(x, y, slotWidth, slotHeight);
+            int y = SLOTS_TOP + slotIndex * (SLOT_HEIGHT + SLOT_SPACING);
+            return new Rectangle(x, y, slotWidth, SLOT_HEIGHT);
         }
 
         private static Rectangle GetCancelButtonRect()
@@ -177,7 +179,7 @@ namespace BroadenHorizons.Screens
             int width = 160;
             int height = 44;
             int x = (Constants.SCREEN_WIDTH - width) / 2;
-            int y = 180 + Constants.MAX_SAVE_SLOTS * 128;
+            int y = SLOTS_TOP + Constants.MAX_SAVE_SLOTS * (SLOT_HEIGHT + SLOT_SPACING);
             return new Rectangle(x, y, width, height);
         }
     }

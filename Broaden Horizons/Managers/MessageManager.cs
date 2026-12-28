@@ -34,6 +34,7 @@ namespace BroadenHorizons
         private const int ScrollSpeedWheelNotch = 30;
         private const int ScrollbarWidth = Constants.SCROLLBAR_WIDTH;
         private const int ScrollbarPadding = 2;
+        private const float LineSpacingFactor = 1.25f;
 
         // Colors (private, easy to change)
         private readonly Color DialogBackground1 = new(15, 25, 45);
@@ -443,7 +444,7 @@ namespace BroadenHorizons
                 }
 
                 // Add spacing buffer (prevents overlap)
-                lineHeight *= 1.25f;
+                lineHeight *= LineSpacingFactor;
 
                 float totalTextHeight = lines.Length * lineHeight;
 
@@ -495,7 +496,7 @@ namespace BroadenHorizons
                 int scrollDelta = mouse.ScrollWheelValue - prevScrollWheelValue;
                 if (scrollDelta != 0)
                 {
-                    scrollOffset -= scrollDelta / 120 * ScrollSpeedWheelNotch;
+                    scrollOffset -= scrollDelta / Constants.MOUSE_WHEEL_NOTCH * ScrollSpeedWheelNotch;
                 }
                 prevScrollWheelValue = mouse.ScrollWheelValue;
 
@@ -510,7 +511,7 @@ namespace BroadenHorizons
             if (Type == MessageType.Selection && lines != null)
             {
                 float baseLineHeight = font.MeasureString("Ay").Height;
-                float lineHeight = baseLineHeight * 1.25f;
+                float lineHeight = baseLineHeight * LineSpacingFactor;
                 int hitWidth = contentRect.Width - (maxScroll > 0 ? ScrollbarWidth + ScrollbarPadding * 2 : 0);
 
                 float y = contentRect.Y + TextTopMargin - scrollOffset;
@@ -813,7 +814,7 @@ namespace BroadenHorizons
             if (lines != null && lineSizes != null)
             {
                 float baseLineHeight = font.MeasureString("Ay").Height;
-                float lineHeight = baseLineHeight * 1.25f;
+                float lineHeight = baseLineHeight * LineSpacingFactor;
 
                 float y = contentRect.Y + TextTopMargin - scrollOffset;
 

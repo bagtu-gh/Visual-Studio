@@ -8,11 +8,16 @@ namespace BroadenHorizons.Screens
     internal static class ListUI
     {
         public const int Left = 60;
-        public const int Width = 1480;
+        public const int Width = Constants.SCREEN_WIDTH - 2 * Left;
         public const int RowsTop = 178;
         public const int RowHeight = 86;        // card plus the gap to the next one
         public const int CardHeight = 78;
         public const int BottomMargin = 20;
+        public const int CardUpperLine = 28;    // vertical centres of the two text lines, from the card top
+        public const int CardLowerLine = 56;
+        public const int BarHeight = 6;
+        public const float KeyScrollSpeed = 20f;
+        public const float WheelScrollDivisor = 4f;
         public const int ViewportHeight = Constants.SCREEN_HEIGHT - RowsTop - BottomMargin;
 
         public static readonly Color Background = new(13, 19, 36);
@@ -97,9 +102,9 @@ namespace BroadenHorizons.Screens
 
         public static void DrawBar(BH game, int x, int y, int width, float progress, Color color)
         {
-            game._spriteBatch.Draw(game._pixel, new Rectangle(x, y, width, 6), Track);
+            game._spriteBatch.Draw(game._pixel, new Rectangle(x, y, width, BarHeight), Track);
             int filled = (int)(width * MathHelper.Clamp(progress, 0f, 1f));
-            game._spriteBatch.Draw(game._pixel, new Rectangle(x, y, filled, 6), color);
+            game._spriteBatch.Draw(game._pixel, new Rectangle(x, y, filled, BarHeight), color);
         }
 
         public static void DrawIcon(BH game, TextureId id, int x, int centreY, int size, Color tint)

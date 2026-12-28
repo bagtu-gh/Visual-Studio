@@ -9,6 +9,18 @@ namespace BroadenHorizons.Screens
 {
     public class PlanetListScreen
     {
+        // Column positions, shared by the header and the cards
+        private const int PlanetX = 160;
+        private const int StatusX = 380;
+        private const int TempX = 540;
+        private const int FoodX = 690;
+        private const int MaterialsX = 850;
+        private const int EnergyX = 1010;
+        private const int ScienceX = 1150;
+        private const int PopulationX = 1250;
+        private const int UnitsX = 1450;
+        private const int UnitsValueX = UnitsX + 12;
+
         private readonly BH _game;
         private Vector2 _scrollOffset = Vector2.Zero;
 
@@ -65,11 +77,11 @@ namespace BroadenHorizons.Screens
             // Scroll handling
             if (mouse.ScrollWheelValue != _game._prevMouse.ScrollWheelValue)
             {
-                _scrollOffset.Y -= (mouse.ScrollWheelValue - _game._prevMouse.ScrollWheelValue) / 4f;
+                _scrollOffset.Y -= (mouse.ScrollWheelValue - _game._prevMouse.ScrollWheelValue) / ListUI.WheelScrollDivisor;
             }
 
-            if (keyboard.IsKeyDown(Keys.Down)) _scrollOffset.Y += 20f;
-            if (keyboard.IsKeyDown(Keys.Up)) _scrollOffset.Y -= 20f;
+            if (keyboard.IsKeyDown(Keys.Down)) _scrollOffset.Y += ListUI.KeyScrollSpeed;
+            if (keyboard.IsKeyDown(Keys.Up)) _scrollOffset.Y -= ListUI.KeyScrollSpeed;
 
             _scrollOffset.Y = MathHelper.Clamp(_scrollOffset.Y, 0, GetMaxScroll());
         }
@@ -88,15 +100,15 @@ namespace BroadenHorizons.Screens
                 (_game.Planets.Count(p => p.Status == PlanetStatus.Owned), "owned", ListUI.Green),
                 (_game.Planets.Count(p => p.Status == PlanetStatus.Explored), "explored", ListUI.Cyan));
 
-            ListUI.DrawColumnHeader(_game, 160, "Planet");
-            ListUI.DrawColumnHeader(_game, 380, "Status");
-            ListUI.DrawColumnHeader(_game, 540, "Temp.");
-            ListUI.DrawColumnHeader(_game, 690, "Food");
-            ListUI.DrawColumnHeader(_game, 850, "Materials");
-            ListUI.DrawColumnHeader(_game, 1010, "Energy");
-            ListUI.DrawColumnHeader(_game, 1150, "Science");
-            ListUI.DrawColumnHeader(_game, 1250, "Population");
-            ListUI.DrawColumnHeader(_game, 1450, "Units");
+            ListUI.DrawColumnHeader(_game, PlanetX, "Planet");
+            ListUI.DrawColumnHeader(_game, StatusX, "Status");
+            ListUI.DrawColumnHeader(_game, TempX, "Temp.");
+            ListUI.DrawColumnHeader(_game, FoodX, "Food");
+            ListUI.DrawColumnHeader(_game, MaterialsX, "Materials");
+            ListUI.DrawColumnHeader(_game, EnergyX, "Energy");
+            ListUI.DrawColumnHeader(_game, ScienceX, "Science");
+            ListUI.DrawColumnHeader(_game, PopulationX, "Population");
+            ListUI.DrawColumnHeader(_game, UnitsX, "Units");
 
             ListUI.BeginRows(_game);
             for (int i = 0; i < _game.Planets.Length; i++)
@@ -123,68 +135,70 @@ namespace BroadenHorizons.Screens
             ListUI.DrawCard(_game, card, color, ListUI.IsHovered(card, _game.mousePos.ToPoint()));
 
             int middle = card.Center.Y;
-            int upper = card.Y + 28;
-            int lower = card.Y + 56;
+            int upper = card.Y + ListUI.CardUpperLine;
+            int lower = card.Y + ListUI.CardLowerLine;
 
             // Planet: unknown ones are shown in grey, without details
             ListUI.DrawIcon(_game, planet.TextureId, card.X + 26, middle, 56, known ? planet.TintColor : ListUI.Grey);
-            ListUI.DrawText(_game, _game._bitmapFont, planet.Name, 160, upper, known ? ListUI.Text : ListUI.Muted);
+            ListUI.DrawText(_game, _game._bitmapFont, planet.Name, PlanetX, upper, known ? ListUI.Text : ListUI.Muted);
             string details = known ? $"{planet.Dimens} regions, {planet.RegionBonuses.Count} bonus" : "??";
-            ListUI.DrawText(_game, _game._bitmapFontTooltip, details, 160, lower, ListUI.Muted);
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, details, PlanetX, lower, ListUI.Muted);
 
-            ListUI.DrawPill(_game, 380, middle, status, color);
+            ListUI.DrawPill(_game, StatusX, middle, status, color);
 
             if (known)
             {
-                Color heat = planet.Temperature < 16 ? ListUI.Blue
-                    : planet.Temperature <= 40 ? ListUI.Green
-                    : planet.Temperature <= 65 ? ListUI.Orange
+                TemperatureRange temperate = GameData.TemperateRange;
+                int hotMax = GameData.TemperatureRanges.First(r => r.Name == "Hot").MaxTemp;
+                Color heat = planet.Temperature < temperate.MinTemp ? ListUI.Blue
+                    : planet.Temperature <= temperate.MaxTemp ? ListUI.Green
+                    : planet.Temperature <= hotMax ? ListUI.Orange
                     : ListUI.Red;
-                ListUI.DrawPill(_game, 540, middle, $"{planet.Temperature} C", heat);
+                ListUI.DrawPill(_game, TempX, middle, $"{planet.Temperature} C", heat);
             }
             else
             {
-                Missing(540, middle);
+                Missing(TempX, middle);
             }
 
             if (owned)
             {
                 var production = _game._productionManager.CalculateProduction(planetIndex);
-                DrawResource(TextureId.Food, 690, card, planet.Food, production.Food);
-                DrawResource(TextureId.Materials, 850, card, planet.Mat, production.Materials);
-                DrawResource(TextureId.Energy, 1010, card, planet.Energy, production.Energy);
-                ListUI.DrawText(_game, _game._bitmapFont, Functions.GetSignedValue(production.Science), 1150, middle, ListUI.Cyan);
+                DrawResource(TextureId.Food, FoodX, card, planet.Food, production.Food);
+                DrawResource(TextureId.Materials, MaterialsX, card, planet.Mat, production.Materials);
+                DrawResource(TextureId.Energy, EnergyX, card, planet.Energy, production.Energy);
+                ListUI.DrawText(_game, _game._bitmapFont, Functions.GetSignedValue(production.Science), ScienceX, middle, ListUI.Cyan);
 
                 int assigned = Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned);
                 int capacity = Functions.GetMaxPopulation(planet);
                 string populationText = $"{assigned}/{planet.Population} " +
                     $"({Functions.GetPopModifier(planet, production.Food)}) - Max: {capacity}";
-                ListUI.DrawText(_game, _game._bitmapFontTooltip, populationText, 1250, upper, ListUI.Text);
-                DrawPopulationBar(1250, lower - 3, assigned, planet.Population, capacity);
+                ListUI.DrawText(_game, _game._bitmapFontTooltip, populationText, PopulationX, upper, ListUI.Text);
+                DrawPopulationBar(PopulationX, lower - 3, assigned, planet.Population, capacity);
             }
             else
             {
-                foreach (int x in new[] { 690, 850, 1010, 1150, 1250 })
+                foreach (int x in new[] { FoodX, MaterialsX, EnergyX, ScienceX, PopulationX })
                     Missing(x, middle);
             }
 
             if (known)
             {
                 int units = _game._unitManager.GetUnitsOnPlanet(planetIndex).Count;
-                ListUI.DrawText(_game, _game._bitmapFont, units.ToString(), 1462, middle, units > 0 ? ListUI.Text : ListUI.Muted);
+                ListUI.DrawText(_game, _game._bitmapFont, units.ToString(), UnitsValueX, middle, units > 0 ? ListUI.Text : ListUI.Muted);
             }
             else
             {
-                Missing(1462, middle);
+                Missing(UnitsValueX, middle);
             }
         }
 
         private void DrawResource(TextureId icon, int x, Rectangle card, int stored, int change)
         {
             ListUI.DrawIcon(_game, icon, x, card.Center.Y, 32, Color.White);
-            ListUI.DrawText(_game, _game._bitmapFont, stored.ToString(), x + 40, card.Y + 28, ListUI.Text);
+            ListUI.DrawText(_game, _game._bitmapFont, stored.ToString(), x + 40, card.Y + ListUI.CardUpperLine, ListUI.Text);
             Color color = change > 0 ? ListUI.Green : change < 0 ? ListUI.Red : ListUI.Muted;
-            ListUI.DrawText(_game, _game._bitmapFontTooltip, Functions.GetSignedValue(change), x + 40, card.Y + 56, color);
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, Functions.GetSignedValue(change), x + 40, card.Y + ListUI.CardLowerLine, color);
         }
 
         private void DrawPopulationBar(int x, int y, int assigned, int population, int capacity)
@@ -196,7 +210,7 @@ namespace BroadenHorizons.Screens
 
             ListUI.DrawBar(_game, x, y, width, population / (float)safeCapacity, ListUI.Orange);
             if (assignedWidth > 0)
-                _game._spriteBatch.Draw(_game._pixel, new Rectangle(x, y, assignedWidth, 6), ListUI.Cyan);
+                _game._spriteBatch.Draw(_game._pixel, new Rectangle(x, y, assignedWidth, ListUI.BarHeight), ListUI.Cyan);
         }
 
         private void Missing(int x, int centreY) =>

@@ -6,6 +6,8 @@ namespace BroadenHorizons.Screens
 {
     public class TechTreeScreen
     {
+        private const int PROGRESS_INSET = 3;
+
         private readonly BH _game;
         private bool _initialized = false;
         public Vector2 TechScrollOffset = Vector2.Zero;
@@ -122,9 +124,9 @@ namespace BroadenHorizons.Screens
             if (t.IsInProgress && !t.IsResearched)
             {
                 float progressRatio = MathHelper.Clamp((float)t.ResearchProgress / Math.Max(t.Cost, 1), 0f, 1f);
-                int fillWidth = (int)((box.Width - 6) * progressRatio);
+                int fillWidth = (int)((box.Width - 2 * PROGRESS_INSET) * progressRatio);
                 if (fillWidth > 0)
-                    _game._spriteBatch.Draw(_game._pixel, new Rectangle(box.X + 3, box.Y + 3, fillWidth, box.Height - 6), Constants.TECH_PROGRESS_FILL);
+                    _game._spriteBatch.Draw(_game._pixel, new Rectangle(box.X + PROGRESS_INSET, box.Y + PROGRESS_INSET, fillWidth, box.Height - 2 * PROGRESS_INSET), Constants.TECH_PROGRESS_FILL);
             }
 
             // The name goes over the progress fill, one word per line, each line centred

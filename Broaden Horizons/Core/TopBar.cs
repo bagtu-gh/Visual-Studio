@@ -13,6 +13,8 @@ namespace BroadenHorizons
     /// </summary>
     public sealed class TopBarRenderer
     {
+        private const float ICON_MARGIN = 5f;   // above and below the resource icons
+
         private readonly BitmapFont _font;
         private readonly Texture2D _pixel;
         private readonly Dictionary<TextureId, Texture2D> _textures;
@@ -111,11 +113,11 @@ namespace BroadenHorizons
             foreach (var (texId, resourceType) in ResourceIcons)
             {
                 var tex = _textures[texId];
-                float scale = (Constants.TOP_BAR_HEIGHT - 10f) / tex.Height;
+                float scale = (Constants.TOP_BAR_HEIGHT - 2f * ICON_MARGIN) / tex.Height;
                 float iconWidth = tex.Width * scale;
 
                 // Draw icon
-                sb.Draw(tex, new Vector2(currentX, 5f), null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+                sb.Draw(tex, new Vector2(currentX, ICON_MARGIN), null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
 
                 int value = GetDisplayedValue(mode, resourceType, globalScience, planets, planetIndex);
                 int delta = calcResourceTurn(mode == TopBarMode.Global ? -1 : planetIndex, resourceType);
@@ -251,7 +253,7 @@ namespace BroadenHorizons
             foreach (var (texId, resourceType) in ResourceIcons)
             {
                 var tex = _textures[texId];
-                float scale = (Constants.TOP_BAR_HEIGHT - 10f) / tex.Height;
+                float scale = (Constants.TOP_BAR_HEIGHT - 2f * ICON_MARGIN) / tex.Height;
                 float iconWidth = tex.Width * scale;
 
                 int value = GetDisplayedValue(mode, resourceType, globalScience, planets, planetIndex);
