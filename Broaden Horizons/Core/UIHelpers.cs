@@ -34,6 +34,7 @@ namespace BroadenHorizons
             (TextureId.UiHelp, "Help (H)"),
             (TextureId.UiEndTurn, "End Turn (E)")
         ];
+        private const int TechTreeButtonIndex = 3;
         private const int EndTurnButtonIndex = 6;
         private static readonly Rectangle[] GalaxyButtonRects = BuildGalaxyButtonRects();
 
@@ -81,14 +82,15 @@ namespace BroadenHorizons
             return null;
         }
 
-        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos, bool highlightEndTurn,
-            Dictionary<TextureId, Texture2D> textures)
+        public static void DrawGalaxyMapButtons(SpriteBatch spriteBatch, Texture2D pixel, BitmapFont font, Vector2 mousePos,
+            bool highlightTechTree, bool highlightEndTurn, Dictionary<TextureId, Texture2D> textures)
         {
             for (int i = 0; i < GalaxyButtonRects.Length; i++)
             {
                 Color normal = Constants.TOP_BAR_BUTTON_COLOR;
                 Color hover = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR;
-                if (i == EndTurnButtonIndex && highlightEndTurn)
+                if ((i == TechTreeButtonIndex && highlightTechTree) ||
+                    (i == EndTurnButtonIndex && highlightEndTurn))
                 {
                     normal = Constants.TOP_BAR_BUTTON_COLOR_MSG;
                     hover = Constants.TOP_BAR_BUTTON_HIGHLIGHT_COLOR_MSG;
