@@ -17,6 +17,7 @@ namespace BroadenHorizons
     public partial class BH : Game, ISimulationContext
     {
         internal GraphicsDeviceManager _graphics;
+        private Display _display;
         internal SpriteBatch _spriteBatch;
         internal int PosX, PosY;
         internal TopBarRenderer _topBar;
@@ -154,7 +155,6 @@ namespace BroadenHorizons
             IsMouseVisible = true;
             _graphics.PreferredBackBufferWidth = Constants.SCREEN_WIDTH;
             _graphics.PreferredBackBufferHeight = Constants.SCREEN_HEIGHT;
-            //_graphics.IsFullScreen = true;
 
             _regionBonusManager = new RegionBonusManager(Rand, new List<HabitatType>());
             _planetActions = new PlanetActions(() => Session);
@@ -180,6 +180,7 @@ namespace BroadenHorizons
         protected override void LoadContent()
         {
             _spriteBatch = new SpriteBatch(GraphicsDevice);
+            _display = new Display(_graphics, GraphicsDevice);
 
             const string fontDir = "Content/fonts";
             _bitmapFont = BitmapFont.FromFile(GraphicsDevice, Path.Combine(fontDir, "font.fnt"));
@@ -257,6 +258,7 @@ namespace BroadenHorizons
         protected override void UnloadContent()
         {
             _pixel.Dispose();
+            _display.Dispose();
             base.UnloadContent();
         }
 
@@ -506,7 +508,11 @@ namespace BroadenHorizons
             if (IsActive)
             {
                 var keyboard = Keyboard.GetState();
-                var mouse = Mouse.GetState();
+                if (keyboard.IsKeyDown(Keys.F11) && !WasKeyDown(Keys.F11))
+                    _display.ToggleFullScreen();
+
+                // Every screen works in SCREEN_WIDTH x SCREEN_HEIGHT coordinates, whatever the window size
+                var mouse = _display.ToVirtual(Mouse.GetState());
                 mousePos = mouse.Position.ToVector2();
 
                 if (_messageManager.IsActive)
@@ -570,7 +576,9 @@ namespace BroadenHorizons
             _productionManager?.BeginFrameCache();
             try
             {
+                _display.BeginFrame();
                 DrawCurrentScreen(gameTime);
+                _display.EndFrame(_spriteBatch);
             }
             finally
             {
