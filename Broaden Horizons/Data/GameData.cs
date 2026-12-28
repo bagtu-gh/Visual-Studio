@@ -94,10 +94,10 @@ namespace BroadenHorizons
         public static readonly List<UnitType> UnitTypes =
         [
             new UnitType { Name = "Explorers", Type = UnitTypeEnum.Explorers, FoodCost = 12, MatCost = 2, PopCost = 25, FoodMaint = 1, MatMaint = 1, TextureId = TextureId.Explorer, RecruitTurns = 2, RequiredTech = 0 },
+            new UnitType { Name = "Builders", Type = UnitTypeEnum.Builders, FoodCost = 20, MatCost = 5, PopCost = 50, FoodMaint = 1, MatMaint = 1, TextureId = TextureId.Builder, RecruitTurns = 3, RequiredTech = 0 },
             new UnitType { Name = "Providers", Type = UnitTypeEnum.Providers, FoodCost = 15, MatCost = 2, PopCost = 50, FoodMaint = 1, MatMaint = 1, ExtraFoodProd = 4, TextureId = TextureId.Provider, RecruitTurns = 2, RequiredTech = 13 },
             new UnitType { Name = "Prospectors", Type = UnitTypeEnum.Prospectors, FoodCost = 18, MatCost = 3, PopCost = 50, FoodMaint = 1, MatMaint = 1, ExtraMatProd = 4, TextureId = TextureId.Prospector, RecruitTurns = 2, RequiredTech = 1 },
             new UnitType { Name = "Scientists", Type = UnitTypeEnum.Scientists, FoodCost = 15, MatCost = 0, PopCost = 50, FoodMaint = 1, MatMaint = 1, ExtraSciProd = 3, TextureId = TextureId.Scientist, RecruitTurns = 2, RequiredTech = 2 },
-            new UnitType { Name = "Builders", Type = UnitTypeEnum.Builders, FoodCost = 20, MatCost = 5, PopCost = 50, FoodMaint = 1, MatMaint = 1, TextureId = TextureId.Builder, RecruitTurns = 3, RequiredTech = 0 },
             new UnitType { Name = "Engineers", Type = UnitTypeEnum.Engineers, FoodCost = 18, MatCost = 3, PopCost = 50, FoodMaint = 1, MatMaint = 1, ExtraEnergyProd = 3, TextureId = TextureId.Engineer, RecruitTurns = 2, RequiredTech = 4 }
         ];
 
