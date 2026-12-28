@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Input;
 using MonoGame.Extended.BitmapFonts;
 using System;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace BroadenHorizons.Screens
 {
@@ -18,10 +19,27 @@ namespace BroadenHorizons.Screens
 
         private readonly BH _game;
         private Vector2 _scrollOffset = Vector2.Zero;
+
+        // Same order as the Columns table
+        private enum Column { Ship, Status, Route, Arrival, Cargo }
+
+        private static readonly (int X, string Title)[] Columns =
+        [
+            (NameX, "Ship"),
+            (StatusX, "Status"),
+            (RouteX, "Route"),
+            (ArrivalX, "Arrival"),
+            (CargoX, "Cargo"),
+        ];
+
+        private readonly ColumnSort _sort = new();
+
         public ShipListScreen(BH game)
         {
             _game = game;
         }
+
+        public void ResetSort() => _sort.Reset();
 
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
@@ -46,6 +64,19 @@ namespace BroadenHorizons.Screens
                 return;
             }
 
+            // Clicking a column header sorts the list
+            if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
+            {
+                for (int c = 0; c < Columns.Length; c++)
+                {
+                    if (!ListUI.HeaderBounds(_game, Columns[c].X, Columns[c].Title).Contains(mouse.Position)) continue;
+
+                    _sort.Click(c);
+                    _scrollOffset.Y = 0;
+                    break;
+                }
+            }
+
             // Scroll
             if (mouse.ScrollWheelValue != _game._prevMouse.ScrollWheelValue)
             {
@@ -59,6 +90,44 @@ namespace BroadenHorizons.Screens
         }
 
         private float GetMaxScroll() => ListUI.MaxScroll(_game._shipManager.Ships.Count);
+
+        // Value a ship is sorted by, or null when it does not apply to it
+        private IComparable SortKey(int shipIndex, int column)
+        {
+            Ship ship = _game._shipManager.Ships[shipIndex];
+            ShipType shipType = GameData.ShipTypesByType[ship.TypeIndex];
+
+            switch ((Column)column)
+            {
+                case Column.Ship:
+                    // Numbers are padded so that "Probe 2" goes before "Probe 10"
+                    string name = string.IsNullOrEmpty(ship.Name) ? shipType.Name : ship.Name;
+                    return Regex.Replace(name, @"\d+", number => number.Value.PadLeft(6, '0'));
+                case Column.Status:
+                    return ship.Status.ToString();
+                case Column.Route:
+                    return _game.Planets[ship.AssignedPlanet].Name;
+                case Column.Arrival:
+                    int? turns = TurnsLeft(ship);
+                    return turns.HasValue ? (IComparable)turns.Value : null;
+                case Column.Cargo:
+                    return shipType.Type == ShipTypeEnum.Freighter ? (IComparable)(ship.CargoFood + ship.CargoMat) : null;
+                default:
+                    return null;
+            }
+        }
+
+        // Turns until the ship arrives or is finished, or null when it is not waiting for anything
+        private int? TurnsLeft(Ship ship)
+        {
+            if (ship.Status == ShipStatus.InTransit && ship.TargetPlanet >= 0)
+                return ship.FinalTurnAction - _game.State.Turn;
+            if (ship.Status != ShipStatus.UnderConstruction)
+                return null;
+
+            var order = _game.TurnActions.FirstOrDefault(a => a.ActionType == ActionType.BuildingShip && a.ID == ship.ID);
+            return order == null ? null : order.TurnFinal - _game.State.Turn;
+        }
 
         public void Draw(GameTime gameTime)
         {
@@ -74,18 +143,16 @@ namespace BroadenHorizons.Screens
                 (ships.Count(s => s.Status == ShipStatus.UnderConstruction), "building", ListUI.Amber),
                 (ships.Count(s => s.Status == ShipStatus.InTransit), "in transit", ListUI.Cyan));
 
-            ListUI.DrawColumnHeader(_game, NameX, "Ship");
-            ListUI.DrawColumnHeader(_game, StatusX, "Status");
-            ListUI.DrawColumnHeader(_game, RouteX, "Route");
-            ListUI.DrawColumnHeader(_game, ArrivalX, "Arrival");
-            ListUI.DrawColumnHeader(_game, CargoX, "Cargo");
+            for (int c = 0; c < Columns.Length; c++)
+                ListUI.DrawColumnHeader(_game, _sort, c, Columns[c].X, Columns[c].Title);
 
             ListUI.BeginRows(_game);
-            for (int i = 0; i < ships.Count; i++)
+            List<int> order = _sort.Order(ships.Count, SortKey);
+            for (int row = 0; row < order.Count; row++)
             {
-                Rectangle card = ListUI.CardBounds(i, _scrollOffset.Y);
+                Rectangle card = ListUI.CardBounds(row, _scrollOffset.Y);
                 if (card.Bottom >= ListUI.RowsTop && card.Y <= Constants.SCREEN_HEIGHT)
-                    DrawShipCard(ships[i], card);
+                    DrawShipCard(ships[order[row]], card);
             }
             ListUI.EndRows(_game, ships.Count, _scrollOffset.Y);
         }

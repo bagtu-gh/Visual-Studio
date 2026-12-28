@@ -24,10 +24,30 @@ namespace BroadenHorizons.Screens
         private readonly BH _game;
         private Vector2 _scrollOffset = Vector2.Zero;
 
+        // Same order as the Columns table
+        private enum Column { Planet, Status, Temperature, Food, Materials, Energy, Science, Population, Units }
+
+        private static readonly (int X, string Title)[] Columns =
+        [
+            (PlanetX, "Planet"),
+            (StatusX, "Status"),
+            (TempX, "Temp."),
+            (FoodX, "Food"),
+            (MaterialsX, "Materials"),
+            (EnergyX, "Energy"),
+            (ScienceX, "Science"),
+            (PopulationX, "Population"),
+            (UnitsX, "Units"),
+        ];
+
+        private readonly ColumnSort _sort = new();
+
         public PlanetListScreen(BH game)
         {
             _game = game;
         }
+
+        public void ResetSort() => _sort.Reset();
 
         public void Update(GameTime gameTime, KeyboardState keyboard, MouseState mouse)
         {
@@ -54,10 +74,21 @@ namespace BroadenHorizons.Screens
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
             {
                 Point point = mouse.Position;
-                for (int i = 0; i < _game.Planets.Length; i++)
+                for (int c = 0; c < Columns.Length; c++)
                 {
-                    if (!ListUI.IsHovered(ListUI.CardBounds(i, _scrollOffset.Y), point)) continue;
+                    if (!ListUI.HeaderBounds(_game, Columns[c].X, Columns[c].Title).Contains(point)) continue;
 
+                    _sort.Click(c);
+                    _scrollOffset.Y = 0;
+                    return;
+                }
+
+                List<int> order = _sort.Order(_game.Planets.Length, SortKey);
+                for (int row = 0; row < order.Count; row++)
+                {
+                    if (!ListUI.IsHovered(ListUI.CardBounds(row, _scrollOffset.Y), point)) continue;
+
+                    int i = order[row];
                     var planet = _game.Planets[i];
                     if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
                     {
@@ -88,6 +119,34 @@ namespace BroadenHorizons.Screens
 
         private float GetMaxScroll() => ListUI.MaxScroll(_game.Planets.Length);
 
+        // Value a planet is sorted by, or null when its card does not show it
+        private IComparable SortKey(int planetIndex, int column)
+        {
+            Planet planet = _game.Planets[planetIndex];
+            bool known = planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored;
+            bool owned = planet.Status == PlanetStatus.Owned;
+
+            return (Column)column switch
+            {
+                Column.Planet => (IComparable)planet.Name,
+                Column.Status => planet.Status switch
+                {
+                    PlanetStatus.Owned => 0,
+                    PlanetStatus.Explored => 1,
+                    PlanetStatus.ProbeEnRoute => 2,
+                    _ => 3
+                },
+                Column.Temperature => known ? (IComparable)planet.Temperature : null,
+                Column.Food => owned ? (IComparable)planet.Food : null,
+                Column.Materials => owned ? (IComparable)planet.Mat : null,
+                Column.Energy => owned ? (IComparable)planet.Energy : null,
+                Column.Science => owned ? (IComparable)_game._productionManager.CalculateProduction(planetIndex).Science : null,
+                Column.Population => owned ? (IComparable)planet.Population : null,
+                Column.Units => known ? (IComparable)_game._unitManager.GetUnitsOnPlanet(planetIndex).Count : null,
+                _ => null
+            };
+        }
+
         public void Draw(GameTime gameTime)
         {
             _game.GraphicsDevice.Clear(ListUI.Background);
@@ -100,22 +159,16 @@ namespace BroadenHorizons.Screens
                 (_game.Planets.Count(p => p.Status == PlanetStatus.Owned), "owned", ListUI.Green),
                 (_game.Planets.Count(p => p.Status == PlanetStatus.Explored), "explored", ListUI.Cyan));
 
-            ListUI.DrawColumnHeader(_game, PlanetX, "Planet");
-            ListUI.DrawColumnHeader(_game, StatusX, "Status");
-            ListUI.DrawColumnHeader(_game, TempX, "Temp.");
-            ListUI.DrawColumnHeader(_game, FoodX, "Food");
-            ListUI.DrawColumnHeader(_game, MaterialsX, "Materials");
-            ListUI.DrawColumnHeader(_game, EnergyX, "Energy");
-            ListUI.DrawColumnHeader(_game, ScienceX, "Science");
-            ListUI.DrawColumnHeader(_game, PopulationX, "Population");
-            ListUI.DrawColumnHeader(_game, UnitsX, "Units");
+            for (int c = 0; c < Columns.Length; c++)
+                ListUI.DrawColumnHeader(_game, _sort, c, Columns[c].X, Columns[c].Title);
 
             ListUI.BeginRows(_game);
-            for (int i = 0; i < _game.Planets.Length; i++)
+            List<int> order = _sort.Order(_game.Planets.Length, SortKey);
+            for (int row = 0; row < order.Count; row++)
             {
-                Rectangle card = ListUI.CardBounds(i, _scrollOffset.Y);
+                Rectangle card = ListUI.CardBounds(row, _scrollOffset.Y);
                 if (card.Bottom >= ListUI.RowsTop && card.Y <= Constants.SCREEN_HEIGHT)
-                    DrawPlanetCard(_game.Planets[i], i, card);
+                    DrawPlanetCard(_game.Planets[order[row]], order[row], card);
             }
             ListUI.EndRows(_game, _game.Planets.Length, _scrollOffset.Y);
         }

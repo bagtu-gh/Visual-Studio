@@ -18,6 +18,10 @@ namespace BroadenHorizons.Screens
         public const int BarHeight = 6;
         public const float KeyScrollSpeed = 20f;
         public const float WheelScrollDivisor = 4f;
+        private const int HeaderY = 160;          // vertical centre of the column titles
+        private const int HeaderHeight = 30;
+        private const int SortArrowGap = 6;
+        private const int SortArrowWidth = 11;
         public const int ViewportHeight = Constants.SCREEN_HEIGHT - RowsTop - BottomMargin;
 
         public static readonly Color Background = new(13, 19, 36);
@@ -62,8 +66,38 @@ namespace BroadenHorizons.Screens
             }
         }
 
+        /// <summary>Title of a column that cannot be sorted.</summary>
         public static void DrawColumnHeader(BH game, int x, string text) =>
-            DrawText(game, game._bitmapFontTooltip, text.ToUpper(), x, 160, Muted);
+            DrawText(game, game._bitmapFontTooltip, text.ToUpper(), x, HeaderY, Muted);
+
+        public static void DrawColumnHeader(BH game, ColumnSort sort, int column, int x, string text)
+        {
+            bool hovered = HeaderBounds(game, x, text).Contains(game.mousePos.ToPoint());
+            bool active = sort.Column == column;
+            DrawText(game, game._bitmapFontTooltip, text.ToUpper(), x, HeaderY, active || hovered ? Text : Muted);
+
+            if (active)
+                DrawSortArrow(game, x + HeaderTextWidth(game, text) + SortArrowGap, HeaderY, sort.Descending);
+        }
+
+        /// <summary>Clickable area of a column header: its title plus the sort arrow.</summary>
+        public static Rectangle HeaderBounds(BH game, int x, string text) =>
+            new(x, HeaderY - HeaderHeight / 2, HeaderTextWidth(game, text) + SortArrowGap + SortArrowWidth, HeaderHeight);
+
+        private static int HeaderTextWidth(BH game, string text) =>
+            (int)game._bitmapFontTooltip.MeasureString(text.ToUpper()).Width;
+
+        // Small triangle made of horizontal lines: it points up when ascending and down when descending
+        private static void DrawSortArrow(BH game, int x, int centreY, bool descending)
+        {
+            int rows = (SortArrowWidth + 1) / 2;
+            for (int row = 0; row < rows; row++)
+            {
+                int width = 1 + 2 * (descending ? rows - 1 - row : row);
+                game._spriteBatch.Draw(game._pixel,
+                    new Rectangle(x + (SortArrowWidth - width) / 2, centreY - rows / 2 + row, width, 1), Cyan);
+            }
+        }
 
         /// <summary>Starts the clipped batch used for the scrolling rows.</summary>
         public static void BeginRows(BH game)

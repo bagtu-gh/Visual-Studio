@@ -264,6 +264,9 @@ namespace BroadenHorizons
 
         private void InitializeBasicData(bool clearTurnLog = true, bool clearTurnActions = true, bool resetPlanetData = true)
         {
+            _planetListScreen.ResetSort();
+            _shipListScreen.ResetSort();
+
             ResetGameData(clearTurnActions);
 
             HabitatTypes = [.. GameData.HabitatTypes];
@@ -342,7 +345,6 @@ namespace BroadenHorizons
         {
             // Initialize basic structures (habitats, units, improvements, etc.)
             InitializeBasicData();
-
 
             PlanetNames.AddRange(GameData.PlanetNames);
 
