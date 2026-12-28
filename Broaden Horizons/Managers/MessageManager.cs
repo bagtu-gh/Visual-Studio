@@ -28,7 +28,6 @@ namespace BroadenHorizons
         private const int ButtonWidth = 110;
         private const int ButtonHeight = 42;
         private const int ButtonSpacing = 24;
-        private const int CrossSize = 32;
         private const int TextTopMargin = 12;
         private const int ScrollSpeedKeyboard = 20;
         private const int ScrollSpeedWheelNotch = 30;
@@ -99,6 +98,15 @@ namespace BroadenHorizons
         private Texture2D _titleBarTexture;
         private int _titleBarTextureWidth;
         private int _titleBarTextureHeight;
+
+        // Info notices and confirmations have a row of buttons under the text
+        private bool HasButtons => Type == MessageType.Info || Type == MessageType.Confirm;
+
+        // Used both to draw the button and to detect clicks on it
+        private static Rectangle CloseButtonBounds(Rectangle dialog) =>
+            new(dialog.X + (dialog.Width - ButtonWidth) / 2,
+                dialog.Bottom - ButtonHeight - BorderPadding - ContentPadding,
+                ButtonWidth, ButtonHeight);
 
         public MessageManager(BH game)
         {
@@ -452,7 +460,7 @@ namespace BroadenHorizons
 
                 int extraHeight = 2 * BorderPadding + 2 * ContentPadding;
 
-                if (Type == MessageType.Confirm)
+                if (HasButtons)
                     extraHeight += ButtonHeight + ContentPadding;
 
                 int maxAllowedHeight = (int)(canvasRect.Height * dialogMaxHeightPercent);
@@ -465,7 +473,7 @@ namespace BroadenHorizons
                 int contentRectHeight = dialogHeight
                     - 2 * BorderPadding
                     - 2 * ContentPadding
-                    - (Type == MessageType.Confirm ? ButtonHeight + ContentPadding : 0);
+                    - (HasButtons ? ButtonHeight + ContentPadding : 0);
 
                 maxScroll = Math.Max(0, (int)(totalTextHeight - contentRectHeight));
 
@@ -482,7 +490,7 @@ namespace BroadenHorizons
                 outerRect.Width - 2 * BorderPadding, outerRect.Height - 2 * BorderPadding);
             Rectangle contentRect = new Rectangle(innerRect.X + ContentPadding, innerRect.Y + ContentPadding,
                 innerRect.Width - 2 * ContentPadding, innerRect.Height - 2 * ContentPadding);
-            Rectangle crossRect = new Rectangle(outerRect.Right - CrossSize - BorderPadding, outerRect.Top + BorderPadding, CrossSize, CrossSize);
+            Rectangle closeRect = CloseButtonBounds(outerRect);
 
             int buttonsTotalW = ButtonWidth * 2 + ButtonSpacing;
             int buttonsX = outerRect.X + (outerRect.Width - buttonsTotalW) / 2;
@@ -544,7 +552,7 @@ namespace BroadenHorizons
                 if ((keyboard.IsKeyDown(Keys.Escape) && !_prevKeyboard.IsKeyDown(Keys.Escape)) ||
                     (keyboard.IsKeyDown(Keys.Enter) && !_prevKeyboard.IsKeyDown(Keys.Enter)))
                     Dismiss();
-                if (mouseClicked && crossRect.Contains(mouse.Position))
+                if (mouseClicked && closeRect.Contains(mouse.Position))
                     Dismiss();
             }
             else if (Type == MessageType.Confirm)
@@ -616,12 +624,12 @@ namespace BroadenHorizons
 
                     if (mouseClicked && hoveredLineIndex >= 0)
                     {
-                        if (hoveredLineIndex == 2 && cargoSelectedRow != 0)
+                        if (hoveredLineIndex == 0 && cargoSelectedRow != 0)
                         {
                             cargoSelectedRow = 0;
                             updated = true;
                         }
-                        else if (hoveredLineIndex == 3 && cargoSelectedRow != 1)
+                        else if (hoveredLineIndex == 1 && cargoSelectedRow != 1)
                         {
                             cargoSelectedRow = 1;
                             updated = true;
@@ -752,7 +760,7 @@ namespace BroadenHorizons
                 outerRect.Width - 2 * BorderPadding, outerRect.Height - 2 * BorderPadding);
             int contentHeightDraw = innerRect.Height - 2 * ContentPadding;
 
-            if (Type == MessageType.Confirm)
+            if (HasButtons)
             {
                 contentHeightDraw -= ButtonHeight + ContentPadding;
             }
@@ -783,15 +791,13 @@ namespace BroadenHorizons
                 ScrollbarWidth, contentRect.Height - 2 * ScrollbarPadding);
             UIHelpers.DrawScrollBar(spriteBatch, pixel, scrollTrack, contentRect.Height, maxScroll + contentRect.Height, scrollOffset);
 
-            // Buttons and Cross
-            Rectangle crossRect = new Rectangle(outerRect.Right - CrossSize - BorderPadding, outerRect.Top + BorderPadding, CrossSize, CrossSize);
-
+            // Buttons
             if (Type == MessageType.Info)
             {
-                spriteBatch.Draw(pixel, crossRect, Color.Red);
-                Vector2 xSize = font.MeasureString("X");
-                spriteBatch.DrawString(font, "X", new Vector2(crossRect.X + (crossRect.Width - xSize.X) / 2,
-                    crossRect.Y + (crossRect.Height - xSize.Y) / 2), Color.White);
+                Color closeColor = IsWarning ? WarningDialogBorder3 : DialogBorder3;
+                Rectangle closeRect = CloseButtonBounds(outerRect);
+                UIHelpers.DrawRoundedButton(spriteBatch, pixel, closeRect, "Close", closeColor, font,
+                    closeRect.Contains(_game.mousePos));
             }
             else if (Type == MessageType.Confirm)
             {
