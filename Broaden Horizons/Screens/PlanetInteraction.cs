@@ -244,9 +244,13 @@ namespace BroadenHorizons.Screens
             }
             else
             {
-                List<string> optionStrings = options.Select(idx =>
-                    $"{_game.PlanetImprovements[idx].Name} (Cost: {_game.PlanetImprovements[idx].MatCost} mat, Turns: {_game.PlanetImprovements[idx].TurnsToBuild})"
-                ).ToList();
+                List<string> optionStrings = [.. options.Select(idx =>
+                {
+                    PlanetImprovement improvement = _game.PlanetImprovements[idx];
+                    string yield = Functions.FormatYield(
+                        improvement.FoodProd, improvement.MatProd, improvement.SciProd, improvement.EnergyProd);
+                    return $"{improvement.Name} (Cost: {improvement.MatCost} mat, Turns: {improvement.TurnsToBuild}, {yield})";
+                })];
 
                 _game._messageManager.ShowSelection($"Choose improvement to build on {habitatName}:", optionStrings, selectedIndex =>
                 {
