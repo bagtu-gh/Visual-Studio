@@ -57,9 +57,29 @@ namespace BroadenHorizons
             // Ships
             public List<Ship> Ships { get; set; } = new List<Ship>();
             public Dictionary<ShipTypeEnum, int> NextShipNumbers { get; set; }
+
+            // Rivals
+            public List<EmpireData> Rivals { get; set; } = [];
+            public List<int[]> ScoreHistory { get; set; } = [];
         }
 
-        internal const int CurrentSaveVersion = 5;
+        public class EmpireData
+        {
+            public List<Unit> Units { get; set; } = [];
+            public List<Ship> Ships { get; set; } = [];
+            public Dictionary<ShipTypeEnum, int> NextShipNumbers { get; set; }
+            public List<TurnAction> TurnActions { get; set; } = [];
+            public List<Tech> Techs { get; set; }
+            public int GlobalScience { get; set; }
+            public int CurrentResearch { get; set; }
+            public bool[] RecruitedThisTurn { get; set; }
+            public int HomePlanet { get; set; }
+            public int ActiveProject { get; set; } = -1;
+            public int[][] ProjectPaid { get; set; }
+            public bool[] ProjectDone { get; set; }
+        }
+
+        internal const int CurrentSaveVersion = 7;
 
         // -----------------------------
         // JSON Options
@@ -271,6 +291,9 @@ namespace BroadenHorizons
                 // Visuals
                 StarPositions = new List<Vector2>(StarPositions),
 
+                Rivals = [.. Rivals.Select(SaveEmpire)],
+                ScoreHistory = ScoreHistory,
+
                 // === SHIPS ===
                 Ships = new List<Ship>(_shipManager.Ships ?? new List<Ship>()),
                 NextShipNumbers = _shipManager.NextShipNumbers.ToDictionary(pair => pair.Key, pair => pair.Value),
@@ -284,7 +307,7 @@ namespace BroadenHorizons
         {
             if (state.SaveVersion > CurrentSaveVersion)
                 throw new InvalidDataException($"Save version {state.SaveVersion} was created by a newer version of the game.");
-            // Version 5 changed the unit types: older saves cannot be converted
+            // Older saves are not converted
             if (state.SaveVersion < CurrentSaveVersion)
                 throw new InvalidDataException($"Save version {state.SaveVersion} is from an older version of the game and cannot be loaded.");
 
@@ -306,7 +329,15 @@ namespace BroadenHorizons
                                                          s.TargetPlanet >= savedPlanetCount))
                 throw new InvalidDataException("The save contains a ship that refers to a planet that does not exist.");
 
+            if (state.Rivals == null || state.Rivals.Count > Players.MaxRivals ||
+                state.Rivals.Any(r => r?.Techs?.Count != GameData.Technologies.Count ||
+                    r.HomePlanet < 0 || r.HomePlanet >= savedPlanetCount ||
+                    r.Units.Any(u => u.Planet < 0 || u.Planet >= savedPlanetCount) ||
+                    r.Ships.Any(s => s.AssignedPlanet < 0 || s.AssignedPlanet >= savedPlanetCount || s.TargetPlanet >= savedPlanetCount)))
+                throw new InvalidDataException("The save contains invalid rival data.");
+
             Settings.NumberOfPlanets = savedPlanetCount;
+            Settings.Rivals = state.Rivals.Count;
             Settings.Density = state.Density;
             Settings.MapSize = state.MapSize;
             if (state.EventsEnabled.HasValue) Settings.EventsEnabled = state.EventsEnabled.Value;
@@ -352,6 +383,10 @@ namespace BroadenHorizons
             _techManager.GlobalScience = state.GlobalScience;
             _techManager.CurrentResearch = state.CurrentResearch;
 
+            for (int i = 0; i < Rivals.Count; i++)
+                RestoreEmpire(Rivals[i], state.Rivals[i]);
+            ScoreHistory = state.ScoreHistory ?? [];
+
             // Cached label sizes and UI selections belong to the previous game
             _planetNameSizeCache.Clear();
             _planetScreen.ResetSelection();
@@ -391,6 +426,37 @@ namespace BroadenHorizons
             ScrollOffset.Y = MathHelper.Clamp(ScrollOffset.Y, 0, Settings.MapHeight - (Constants.SCREEN_HEIGHT - Constants.TOP_BAR_HEIGHT));
             PosX = (int)ScrollOffset.X;
             PosY = (int)ScrollOffset.Y;
+        }
+
+        private static EmpireData SaveEmpire(Empire empire) => new()
+        {
+            Units = empire.Units._units,
+            Ships = [.. empire.Ships.Ships],
+            NextShipNumbers = empire.Ships.NextShipNumbers.ToDictionary(pair => pair.Key, pair => pair.Value),
+            TurnActions = empire.TurnActions,
+            Techs = empire.Techs,
+            GlobalScience = empire.Technology.GlobalScience,
+            CurrentResearch = empire.Technology.CurrentResearch,
+            RecruitedThisTurn = empire.State.RecruitedThisTurn,
+            HomePlanet = empire.State.HomePlanet,
+            ActiveProject = empire.State.ActiveProject,
+            ProjectPaid = empire.State.ProjectPaid,
+            ProjectDone = empire.State.ProjectDone,
+        };
+
+        private static void RestoreEmpire(Empire empire, EmpireData data)
+        {
+            empire.Units.SetUnitsAndId(data.Units);
+            empire.Ships.SetShipsAndId(data.Ships, data.NextShipNumbers);
+            empire.TurnActions.AddRange(data.TurnActions);
+            empire.Techs.Clear();
+            empire.Techs.AddRange(data.Techs);
+            empire.Technology.GlobalScience = data.GlobalScience;
+            empire.Technology.CurrentResearch = data.CurrentResearch;
+            data.RecruitedThisTurn?.AsSpan(0, Math.Min(data.RecruitedThisTurn.Length, empire.State.RecruitedThisTurn.Length))
+                .CopyTo(empire.State.RecruitedThisTurn);
+            empire.State.HomePlanet = data.HomePlanet;
+            empire.State.SetProjects(data.ActiveProject, data.ProjectPaid, data.ProjectDone);
         }
 
         // -----------------------------

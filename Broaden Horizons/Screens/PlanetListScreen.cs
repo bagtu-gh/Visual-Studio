@@ -11,13 +11,14 @@ namespace BroadenHorizons.Screens
     {
         // Column positions, shared by the header and the cards
         private const int PlanetX = 160;
-        private const int StatusX = 380;
-        private const int TempX = 540;
-        private const int FoodX = 690;
-        private const int MaterialsX = 850;
-        private const int EnergyX = 1010;
-        private const int ScienceX = 1150;
-        private const int PopulationX = 1250;
+        private const int OwnerX = 350;
+        private const int StatusX = 455;
+        private const int TempX = 600;
+        private const int FoodX = 710;
+        private const int MaterialsX = 840;
+        private const int EnergyX = 970;
+        private const int ScienceX = 1100;
+        private const int PopulationX = 1190;
         private const int UnitsX = 1450;
         private const int UnitsValueX = UnitsX + 12;
 
@@ -25,11 +26,12 @@ namespace BroadenHorizons.Screens
         private Vector2 _scrollOffset = Vector2.Zero;
 
         // Same order as the Columns table
-        private enum Column { Planet, Status, Temperature, Food, Materials, Energy, Science, Population, Units }
+        private enum Column { Planet, Owner, Status, Temperature, Food, Materials, Energy, Science, Population, Units }
 
         private static readonly (int X, string Title)[] Columns =
         [
             (PlanetX, "Planet"),
+            (OwnerX, "Owner"),
             (StatusX, "Status"),
             (TempX, "Temp."),
             (FoodX, "Food"),
@@ -90,6 +92,7 @@ namespace BroadenHorizons.Screens
 
                     int i = order[row];
                     var planet = _game.Planets[i];
+                    if (_game.TryShowRivalCard(i)) return;
                     if (planet.Status == PlanetStatus.Owned || planet.Status == PlanetStatus.Explored)
                     {
                         _game.CurrentPlanet = i;
@@ -132,6 +135,7 @@ namespace BroadenHorizons.Screens
             return (Column)column switch
             {
                 Column.Planet => (IComparable)planet.Name,
+                Column.Owner => _game.KnownOwner(planet) is int owner && owner != Planet.NoOwner ? (IComparable)owner : null,
                 Column.Status => planet.Status switch
                 {
                     PlanetStatus.Owned => 0,
@@ -199,6 +203,12 @@ namespace BroadenHorizons.Screens
             ListUI.DrawText(_game, _game._bitmapFont, planet.Name, PlanetX, upper, known ? ListUI.Text : ListUI.Muted);
             string details = known ? $"{planet.Dimens} regions, {planet.RegionBonuses.Count} bonus" : "??";
             ListUI.DrawText(_game, _game._bitmapFontTooltip, details, PlanetX, lower, ListUI.Muted);
+
+            int ownerId = _game.KnownOwner(planet);
+            if (ownerId == Planet.NoOwner)
+                Missing(OwnerX, middle);
+            else
+                ListUI.DrawText(_game, _game._bitmapFont, Players.Name(ownerId), OwnerX, middle, Players.Color(ownerId));
 
             ListUI.DrawPill(_game, StatusX, middle, status, color);
 

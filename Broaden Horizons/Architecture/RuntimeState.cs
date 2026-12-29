@@ -13,6 +13,8 @@ namespace BroadenHorizons
         /// <summary>The empire this state belongs to.</summary>
         public int EmpireId { get; }
         public MatchClock Clock { get; }
+        /// <summary>Starting planet of the empire.</summary>
+        public int HomePlanet { get; set; }
         public int Turn { get => Clock.Turn; set => Clock.Turn = value; }
         public int NextId { get => Clock.NextId; set => Clock.NextId = value; }
         public GameResult Result { get; set; }

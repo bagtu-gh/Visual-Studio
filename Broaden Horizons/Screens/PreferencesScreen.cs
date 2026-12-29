@@ -26,6 +26,9 @@ namespace BroadenHorizons.Screens
         private const int EVENT_LABEL_Y = 580;
         private const int EVENT_BUTTONS_Y = 620;
         private const int START_BUTTON_Y = 760;
+        private const int RIVALS_X = 490;
+        private const int RIVAL_BUTTON_WIDTH = 60;
+        private const int RIVAL_BUTTON_SPACING = 10;
 
         // Choices are edited on a copy of the settings and only applied when "Start Game" is pressed, so leaving
         // this screen with Esc never changes the rules of the game that is running.
@@ -77,6 +80,15 @@ namespace BroadenHorizons.Screens
                     }
                 }
 
+                for (int i = 0; i <= Players.MaxRivals; i++)
+                {
+                    if (GetRivalButtonBounds(i).Contains(mouse.Position))
+                    {
+                        _pending.Rivals = i;
+                        return;
+                    }
+                }
+
                 for (int i = 0; i < _difficultyOptions.Length; i++)
                 {
                     var rect = GetDifficultyCardBounds(i);
@@ -123,6 +135,9 @@ namespace BroadenHorizons.Screens
 
         private static Rectangle GetTurnLimitButtonBounds(int index) =>
             new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        private static Rectangle GetRivalButtonBounds(int index) =>
+            new(RIVALS_X + index * (RIVAL_BUTTON_WIDTH + RIVAL_BUTTON_SPACING), EVENT_BUTTONS_Y, RIVAL_BUTTON_WIDTH, BUTTON_HEIGHT);
 
         private Rectangle GetDifficultyCardBounds(int index)
         {
@@ -225,6 +240,11 @@ namespace BroadenHorizons.Screens
                 bool selected = _pending.EventsEnabled == _eventOptions[i];
                 DrawOption(rect, label, selected);
             }
+
+            string rivalsLabel = _pending.Rivals > 0 ? "Rivals (all start as Normal)" : "Rivals";
+            _game._spriteBatch.DrawString(_game._bitmapFont, rivalsLabel, new Vector2(RIVALS_X, EVENT_LABEL_Y), Constants.UI_MUTED);
+            for (int i = 0; i <= Players.MaxRivals; i++)
+                DrawOption(GetRivalButtonBounds(i), i.ToString(), _pending.Rivals == i);
 
             _game._spriteBatch.DrawString(_game._bitmapFont, "Turn Limit", new Vector2(MAP_SIZE_X, EVENT_LABEL_Y), Constants.UI_MUTED);
             for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)

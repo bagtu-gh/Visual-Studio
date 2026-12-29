@@ -55,6 +55,18 @@ namespace BroadenHorizons
             }
         }
 
+        /// <summary>Starts researching without asking, for players with no interface.</summary>
+        public void StartResearch(int techId)
+        {
+            Tech tech = _techs[techId];
+            if (_currentResearch != -1 || !tech.CanResearchTech(_techs, _globalScience)) return;
+
+            tech.IsInProgress = true;
+            _currentResearch = techId;
+            if (tech.ResearchProgress == 0)
+                _globalScience -= tech.MinScience;
+        }
+
         /// <summary>Processes tech research during end turn.</summary>
         public void ProcessTurnResearch(int scienceProduced, List<string> summaryMessages, out bool techResearchedThisTurn)
         {

@@ -11,6 +11,8 @@ namespace BroadenHorizons
         public int AssignedPlanet { get; set; }
         public ShipStatus Status { get; set; } = ShipStatus.Docked;
         public Vector2 CurrentPosition { get; set; }
+        /// <summary>Where the current trip began when it was changed on the way; null when it began at AssignedPlanet.</summary>
+        public Vector2? RouteStart { get; set; }
         public int TargetPlanet { get; set; } = -1;
         public int BeginTurnAction { get; set; }
         public int FinalTurnAction { get; set; }
@@ -47,6 +49,13 @@ namespace BroadenHorizons
         Docked,
         InTransit,
         PerformingAction
+    }
+
+    /// <summary>Outcome of a ship order: the screens show the message, rival players ignore it.</summary>
+    public readonly record struct LaunchResult(bool Launched, string Message)
+    {
+        public static LaunchResult Ok(string message) => new(true, message);
+        public static LaunchResult Fail(string message) => new(false, message);
     }
 
     public class LaunchData

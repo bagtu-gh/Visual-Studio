@@ -135,7 +135,12 @@ namespace BroadenHorizons
         }
 
         // The simulation always plays a new game, so its figures start from turn 1
-        public void ResetForSimulation() => NewGame();
+        // The simulator measures how one empire produces and spends, so it plays without rivals
+        public void ResetForSimulation()
+        {
+            Settings.Rivals = 0;
+            NewGame();
+        }
         internal List<Tech> Techs;
         internal PlanetScreen _planetScreen;
         internal GalaxyMapScreen _galaxyMapScreen;
@@ -169,6 +174,7 @@ namespace BroadenHorizons
             _megaprojectScreen = new MegaprojectScreen(this);
             _messageManager = new MessageManager(this);
             _endTurnManager = new EndTurnManager(() => Session);
+            _endTurnManager.TurnEnded = FinishTurn;
             _eventManager = new EventManager(() => Session, Rand, GameData.GameEvents);
         }
 
@@ -263,6 +269,7 @@ namespace BroadenHorizons
         {
             _pixel.Dispose();
             _display.Dispose();
+            _territory.Dispose();
             base.UnloadContent();
         }
 
@@ -305,10 +312,6 @@ namespace BroadenHorizons
                     if (Planets[i].RegionBonuses == null)
                         Planets[i].RegionBonuses = [];
                     Planets[i].RivalStatus ??= [];
-
-                    // Saves made before planets had an owner: every colony belongs to the human player
-                    if (Planets[i].OwnerId == Planet.NoOwner && Planets[i].Status == PlanetStatus.Owned)
-                        Planets[i].OwnerId = Planet.HumanEmpire;
                 }
             }
 
@@ -331,6 +334,10 @@ namespace BroadenHorizons
             _shipManager = human.Ships;
             _productionManager = human.Production;
             _techManager = human.Technology;
+
+            Rivals = [.. Enumerable.Range(1, Settings.Rivals).Select(CreateRival)];
+            ScoreHistory = [];
+            _territory.Reset();
         }
 
         internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)
@@ -493,6 +500,8 @@ namespace BroadenHorizons
             // Starting units/ships on home planet
             _unitManager.StartingUnits(0);
             _shipManager.StartingShips(0, Settings.StartingProbes);
+            PlaceRivals();
+            RecordScores();
 
             // Camera center & clamp
             ScrollOffset = new Vector2(

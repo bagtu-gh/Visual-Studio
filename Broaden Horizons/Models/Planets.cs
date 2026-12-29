@@ -46,6 +46,9 @@ namespace BroadenHorizons
             SetStatus(empireId, PlanetStatus.Owned);
         }
 
+        /// <summary>What the human player's last probe saw on a rival planet.</summary>
+        public PlanetIntel Intel { get; set; }
+
         /// <summary>True when the planet is the colony of a different empire.</summary>
         public bool IsColonyOfOther(int empireId) => OwnerId != NoOwner && OwnerId != empireId;
         /// <summary>Specialists per resource, indexed by <see cref="ResourceType"/>.</summary>
@@ -55,6 +58,24 @@ namespace BroadenHorizons
         public int Energy { get; set; } = 0;
         public TextureId TextureId { get; set; } = Constants.DEFAULT_PLANET_TEXTURE;
         public Color TintColor { get; set; }
+    }
+
+    public sealed class PlanetIntel
+    {
+        public int Turn { get; set; }
+        public int Dimens { get; set; }
+        public int Temperature { get; set; }
+        public int Population { get; set; }
+        public int Bonuses { get; set; }
+
+        public static PlanetIntel Of(Planet planet, int turn) => new()
+        {
+            Turn = turn,
+            Dimens = planet.Dimens,
+            Temperature = planet.Temperature,
+            Population = planet.Population,
+            Bonuses = planet.RegionBonuses.Count
+        };
     }
 
     public class TemperatureRange

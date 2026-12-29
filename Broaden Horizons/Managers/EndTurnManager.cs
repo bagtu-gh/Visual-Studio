@@ -42,9 +42,13 @@ namespace BroadenHorizons
             return summary;
         }
 
+        /// <summary>Plays everything that follows the player's turn and may add news to its summary.</summary>
+        public Action<List<string>> TurnEnded { get; set; }
+
         public void EndTurn(GameTime gameTime)
         {
             List<string> summary = ResolveTurn();
+            TurnEnded?.Invoke(summary);
             string summaryText = BuildSummaryText(summary);
 
             Action<bool> afterSummary = null;

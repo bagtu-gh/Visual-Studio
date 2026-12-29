@@ -44,6 +44,7 @@ namespace BroadenHorizons
         public PlanetDensity Density { get; set; } = PlanetDensity.Normal;
         public int PlanetsForDensity => Constants.PlanetCounts[MapSize][(int)Density];
         public bool EventsEnabled { get; set; } = true;
+        public int Rivals { get; set; }
         public Difficulty Difficulty { get; set; } = Difficulty.Normal;
 
         public MapSize MapSize { get; set; } = MapSize.Medium;
@@ -55,7 +56,9 @@ namespace BroadenHorizons
         public int MapWidth => Constants.MapDimensions[MapSize].Width;
         public int MapHeight => Constants.MapDimensions[MapSize].Height;
 
-        private DifficultyProfile StartingProfile => Constants.DifficultyProfiles[Difficulty];
+        // With rivals everyone starts alike: difficulty will only change how well they play
+        private DifficultyProfile StartingProfile =>
+            Constants.DifficultyProfiles[Rivals > 0 ? Difficulty.Normal : Difficulty];
 
         public int StartingFood => StartingProfile.InitialFood;
         public int StartingMaterials => StartingProfile.InitialMaterials;

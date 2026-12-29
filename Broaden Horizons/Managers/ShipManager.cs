@@ -91,6 +91,13 @@ namespace BroadenHorizons
             return _ships.FindAll(u => u.AssignedPlanet == planetId);
         }
 
+        // A ship is maintained by the planet it is assigned to; if the empire does not own that
+        // planet, the home planet pays
+        private int MaintenancePlanet(Ship ship) =>
+            _planets[ship.AssignedPlanet].StatusFor(EmpireId) == PlanetStatus.Owned ? ship.AssignedPlanet : runtime.HomePlanet;
+
+        public List<Ship> GetShipsMaintainedBy(int planetId) => _ships.FindAll(s => MaintenancePlanet(s) == planetId);
+
         public List<Ship> GetShipsInTransit()
         {
             return _ships.FindAll(u => u.Status == ShipStatus.InTransit);
@@ -190,12 +197,17 @@ namespace BroadenHorizons
 
             var targetPlanet = _planets[ship.TargetPlanet];
 
-            if (targetPlanet.StatusFor(EmpireId) == PlanetStatus.ProbeEnRoute)
+            bool firstVisit = targetPlanet.StatusFor(EmpireId) == PlanetStatus.ProbeEnRoute;
+            if (firstVisit)
             {
                 targetPlanet.SetStatus(EmpireId, PlanetStatus.Explored);
             }
 
-            messages.Add($"You have explored {targetPlanet.Name}. {ship.Name} was lost on arrival.");
+            if (EmpireId == Planet.HumanEmpire && targetPlanet.IsColonyOfOther(EmpireId))
+                targetPlanet.Intel = PlanetIntel.Of(targetPlanet, currentTurn);
+
+            string discovery = firstVisit ? $"You have explored {targetPlanet.Name}" : $"New data on {targetPlanet.Name}";
+            messages.Add($"{discovery}. {ship.Name} was lost on arrival.");
             _ships.Remove(ship);
         }
 
@@ -228,7 +240,83 @@ namespace BroadenHorizons
             if (currentTurn < ship.FinalTurnAction)
                 return;
 
-            EstablishColony(ship, messages);
+            if (ship.TargetPlanet == ship.AssignedPlanet)
+                UnloadReturningColonists(ship, messages);
+            else if (_planets[ship.TargetPlanet].IsColonyOfOther(EmpireId))
+                TurnColonyShipBack(ship, currentTurn, messages); // someone else got there this very turn
+            else
+                EstablishColony(ship, messages);
+        }
+
+        /// <summary>
+        /// Called once every empire has played: ships that depend on a planet another empire has just
+        /// colonized change course.
+        /// </summary>
+        public List<string> ReactToColonies(int currentTurn)
+        {
+            var messages = new List<string>();
+            foreach (Ship ship in _ships)
+            {
+                bool inTransit = ship.Status == ShipStatus.InTransit;
+                if (ship.TypeIndex == ShipTypeEnum.ColonyShip && inTransit &&
+                    ship.TargetPlanet != ship.AssignedPlanet && _planets[ship.TargetPlanet].IsColonyOfOther(EmpireId))
+                {
+                    TurnColonyShipBack(ship, currentTurn, messages);
+                }
+                else if (ship.TypeIndex == ShipTypeEnum.Terraformer && ship.Status != ShipStatus.UnderConstruction)
+                {
+                    int planetId = inTransit ? ship.TargetPlanet : ship.AssignedPlanet;
+                    if (_planets[planetId].IsColonyOfOther(EmpireId))
+                        SendTerraformerHome(ship, planetId, currentTurn, messages);
+                }
+            }
+            return messages;
+        }
+
+        // The way back takes as long as the way already flown
+        private void TurnColonyShipBack(Ship ship, int currentTurn, List<string> messages)
+        {
+            Planet lost = _planets[ship.TargetPlanet];
+            int turns = Math.Max(1, Math.Min(currentTurn, ship.FinalTurnAction) - ship.BeginTurnAction);
+            Redirect(ship, ship.AssignedPlanet, currentTurn, turns);
+            messages.Add($"{Players.Name(lost.OwnerId)} colonized {lost.Name}. {ship.Name} is turning back " +
+                         $"and will arrive at turn {ship.FinalTurnAction}.");
+        }
+
+        private void UnloadReturningColonists(Ship ship, List<string> messages)
+        {
+            Planet origin = _planets[ship.AssignedPlanet];
+            origin.Population += Constants.COLONY_POPULATION_COST;
+            origin.Food += Constants.COLONY_FOOD_CARGO;
+            origin.Mat += Constants.COLONY_MATERIAL_CARGO;
+            DockShip(ship, ship.AssignedPlanet);
+            messages.Add($"{ship.Name} is back at {origin.Name}: colonists and cargo have been unloaded.");
+        }
+
+        private void SendTerraformerHome(Ship ship, int lostPlanet, int currentTurn, List<string> messages)
+        {
+            if (ship.Status == ShipStatus.Docked)
+                ship.CurrentPosition = GetPlanetPosition(ship.AssignedPlanet);
+
+            int home = runtime.HomePlanet;
+            float distance = Vector2.Distance(ship.CurrentPosition, GetPlanetPosition(home));
+            int turns = Math.Max(1, (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed));
+            Redirect(ship, home, currentTurn, turns);
+            ship.AssignedPlanet = home;
+
+            Planet lost = _planets[lostPlanet];
+            messages.Add($"{Players.Name(lost.OwnerId)} colonized {lost.Name}. {ship.Name} is heading home " +
+                         $"and will arrive at turn {ship.FinalTurnAction}.");
+        }
+
+        // Starts a new trip from wherever the ship is now
+        private void Redirect(Ship ship, int destination, int currentTurn, int turns)
+        {
+            ship.RouteStart = ship.CurrentPosition;
+            ship.TargetPlanet = destination;
+            ship.Status = ShipStatus.InTransit;
+            ship.BeginTurnAction = currentTurn;
+            ship.FinalTurnAction = currentTurn + turns;
         }
 
         private void EstablishColony(Ship ship, List<string> messages)
@@ -289,6 +377,8 @@ namespace BroadenHorizons
         private void ProcessTerraforming(Ship ship, List<string> messages)
         {
             var planet = _planets[ship.AssignedPlanet];
+            if (planet.IsColonyOfOther(EmpireId))
+                return;
 
             if (planet.StatusFor(EmpireId) != PlanetStatus.Owned &&
                 planet.StatusFor(EmpireId) != PlanetStatus.Explored)
@@ -340,7 +430,7 @@ namespace BroadenHorizons
 
         private void UpdateLinearMovement(Ship ship, int currentTurn)
         {
-            var origin = GetPlanetPosition(ship.AssignedPlanet);
+            var origin = ship.RouteStart ?? GetPlanetPosition(ship.AssignedPlanet);
             var target = GetPlanetPosition(ship.TargetPlanet);
 
             ship.CurrentPosition =
@@ -353,7 +443,11 @@ namespace BroadenHorizons
             ship.Status = ShipStatus.Docked;
             ship.CurrentPosition = GetPlanetPosition(planetId);
             ship.TargetPlanet = -1;
+            ship.RouteStart = null;
         }
+
+        private void ShowResult(LaunchResult result) =>
+            _messageManager.Show(result.Message, MessageType.Info, null, result.Launched ? "INFO" : "WARNING", !result.Launched);
 
         public void ShowProbeLaunchMenu(Ship ship, int turn)
         {
@@ -361,7 +455,11 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && _planets[i].StatusFor(EmpireId) == PlanetStatus.Unexplored)
+                PlanetStatus status = _planets[i].StatusFor(EmpireId);
+                bool rivalColony = status == PlanetStatus.Explored && _planets[i].IsColonyOfOther(EmpireId) &&
+                    !_ships.Any(s => s.TypeIndex == ShipTypeEnum.Probe && s.Status == ShipStatus.InTransit && s.TargetPlanet == i);
+
+                if (i != ship.AssignedPlanet && (status == PlanetStatus.Unexplored || rivalColony))
                 {
                     float distance = Vector2.Distance(
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
@@ -370,7 +468,8 @@ namespace BroadenHorizons
                     int turnsNeeded = (int)Math.Ceiling(distance / GameData.ShipTypesByType[ship.TypeIndex].Speed);
                     turnsNeeded = Math.Max(1, turnsNeeded);
                     int energyNeeded = turnsNeeded * GameData.ShipTypesByType[ship.TypeIndex].EnergyperTurn;
-                    string optionString = $"{_planets[i].Name} ({distance:0} units) Turns to arrive: {turnsNeeded} Energy: {energyNeeded}";
+                    string owner = rivalColony ? $" [{Players.Name(_planets[i].OwnerId)}]" : "";
+                    string optionString = $"{_planets[i].Name}{owner} ({distance:0} units) Turns to arrive: {turnsNeeded} Energy: {energyNeeded}";
 
                     planetData.Add((i, _planets[i].Name, distance, turnsNeeded, energyNeeded, energyNeeded <= _planets[ship.AssignedPlanet].Energy, optionString));
                 }
@@ -395,7 +494,7 @@ namespace BroadenHorizons
                         EnergyNeeded = energies[selectedIndex],
                         TargetPlanet = selectedPlanetIndex
                     };
-                    LaunchProbeShip(ship, launchData);
+                    ShowResult(LaunchProbeShip(ship, launchData));
                 }
             }, planetData.Select(data => data.HasEnoughEnergy).ToList());
         }
@@ -444,7 +543,7 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && (_planets[i].StatusFor(EmpireId) == PlanetStatus.Explored || _planets[i].StatusFor(EmpireId) == PlanetStatus.Owned))
+                if (i != ship.AssignedPlanet && !_planets[i].IsColonyOfOther(EmpireId) && (_planets[i].StatusFor(EmpireId) == PlanetStatus.Explored || _planets[i].StatusFor(EmpireId) == PlanetStatus.Owned))
                 {
                     float distance = Vector2.Distance(
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
@@ -478,7 +577,7 @@ namespace BroadenHorizons
                         EnergyNeeded = energies[selectedIndex],
                         TargetPlanet = selectedPlanetIndex
                     };
-                    LaunchTerraformerShip(ship, selectedPlanetIndex, turn, energies[selectedIndex], turns[selectedIndex]);
+                    ShowResult(LaunchTerraformerShip(ship, selectedPlanetIndex, turn, energies[selectedIndex], turns[selectedIndex]));
                 }
             }, planetData.Select(data => data.HasEnoughEnergy).ToList());
         }
@@ -492,11 +591,11 @@ namespace BroadenHorizons
 
             _messageManager.ShowFreighterCargoSelection($"Select cargo for freighter to {_planets[targetPlanet].Name} (Capacity: {capacity})", maxFood, maxMat, capacity, (foodAmount, matAmount) =>
             {
-                LaunchFreighter(ship, targetPlanet, foodAmount, matAmount, turn, energyCost, turnsNeeded);
+                ShowResult(LaunchFreighter(ship, targetPlanet, foodAmount, matAmount, turn, energyCost, turnsNeeded));
             });
         }
 
-        public void LaunchFreighter(Ship ship, int targetPlanet, int foodAmount, int matAmount, int turn, int energyCost, int turnsNeeded)
+        public LaunchResult LaunchFreighter(Ship ship, int targetPlanet, int foodAmount, int matAmount, int turn, int energyCost, int turnsNeeded)
         {
             var origin = _planets[ship.AssignedPlanet];
 
@@ -512,12 +611,13 @@ namespace BroadenHorizons
             ship.FinalTurnAction = turn + turnsNeeded;
             ship.CargoFood = foodAmount;
             ship.CargoMat = matAmount;
+            ship.RouteStart = null;
 
-            _messageManager.Show($"Freighter launched to {_planets[targetPlanet].Name} with {foodAmount} Food and {matAmount} Materials.\n" +
-                                $"It will arrive in {turnsNeeded} turns.", MessageType.Info, null, "INFO");
+            return LaunchResult.Ok($"Freighter launched to {_planets[targetPlanet].Name} with {foodAmount} Food and {matAmount} Materials.\n" +
+                                $"It will arrive in {turnsNeeded} turns.");
         }
 
-        public void LaunchTerraformerShip(Ship ship, int targetPlanet, int turn, int energyCost, int turnsNeeded)
+        public LaunchResult LaunchTerraformerShip(Ship ship, int targetPlanet, int turn, int energyCost, int turnsNeeded)
         {
             var origin = _planets[ship.AssignedPlanet];
 
@@ -527,8 +627,9 @@ namespace BroadenHorizons
             ship.Status = ShipStatus.InTransit;
             ship.FinalTurnAction = turn + turnsNeeded;
             origin.Energy -= energyCost;
-            _messageManager.Show($"Terraformer launched to {_planets[targetPlanet].Name}.\n" +
-                                $"It will arrive in {turnsNeeded} turns.", MessageType.Info, null, "INFO");
+            ship.RouteStart = null;
+            return LaunchResult.Ok($"Terraformer launched to {_planets[targetPlanet].Name}.\n" +
+                                   $"It will arrive in {turnsNeeded} turns.");
         }
 
         public void ShowColonyLaunchMenu(Ship ship, int turn)
@@ -588,19 +689,18 @@ namespace BroadenHorizons
                 if (selectedIndex >= 0)
                 {
                     var selected = planetData[selectedIndex];
-                    LaunchColonyShip(ship, selected.PlanetIndex, turn, selected.EnergyNeeded, selected.TurnsNeeded);
+                    ShowResult(LaunchColonyShip(ship, selected.PlanetIndex, turn, selected.EnergyNeeded, selected.TurnsNeeded));
                 }
             }, planetData.Select(data => data.CanLaunch).ToList());
         }
 
-        public void LaunchColonyShip(Ship ship, int targetPlanet, int turn, int energyCost, int turnsNeeded)
+        public LaunchResult LaunchColonyShip(Ship ship, int targetPlanet, int turn, int energyCost, int turnsNeeded)
         {
             var origin = _planets[ship.AssignedPlanet];
 
             if (!CanLaunchColonyShip(ship, targetPlanet, energyCost, out string reason))
             {
-                _messageManager.Show(reason, MessageType.Info, null, "WARNING", true);
-                return;
+                return LaunchResult.Fail(reason);
             }
 
             origin.Population -= Constants.COLONY_POPULATION_COST;
@@ -612,12 +712,12 @@ namespace BroadenHorizons
             ship.TargetPlanet = targetPlanet;
             ship.Status = ShipStatus.InTransit;
             ship.FinalTurnAction = turn + Math.Max(1, turnsNeeded);
+            ship.RouteStart = null;
 
-            _messageManager.Show(
+            return LaunchResult.Ok(
                 $"Colony ship launched to {_planets[targetPlanet].Name}.\n" +
                 $"It carries {Constants.COLONY_POPULATION_COST} colonists, {Constants.COLONY_FOOD_CARGO} food, " +
-                $"{Constants.COLONY_MATERIAL_CARGO} materials and will arrive in {turnsNeeded} turns.",
-                MessageType.Info, null, "INFO");
+                $"{Constants.COLONY_MATERIAL_CARGO} materials and will arrive in {turnsNeeded} turns.");
         }
 
         private bool CanLaunchColonyShip(Ship ship, int targetPlanet, int energyCost, out string reason)
@@ -685,7 +785,7 @@ namespace BroadenHorizons
             return true;
         }
 
-        public void LaunchProbeShip(Ship ship, LaunchData data, List<int> loadUnits = null)
+        public LaunchResult LaunchProbeShip(Ship ship, LaunchData data, List<int> loadUnits = null)
         {
             // One-way trip: the probe is lost on arrival, so only the way there is paid
             int travelTurns = Math.Max(1, data.TurnsNeeded);
@@ -694,8 +794,7 @@ namespace BroadenHorizons
             // Check energy on origin planet (deduct from AssignedPlanet)
             if (_planets[ship.AssignedPlanet].Energy < travelEnergy)
             {
-                _messageManager.Show("Not enough energy to launch!", MessageType.Info, null, "WARNING", true);
-                return;
+                return LaunchResult.Fail("Not enough energy to launch!");
             }
 
             _planets[ship.AssignedPlanet].Energy -= travelEnergy;
@@ -709,7 +808,8 @@ namespace BroadenHorizons
             {
                 _planets[ship.TargetPlanet].SetStatus(EmpireId, PlanetStatus.ProbeEnRoute);
             }
-            _messageManager.Show($"Probe launched to {_planets[ship.TargetPlanet].Name}.\nIt will arrive there at turn {ship.FinalTurnAction} and will be lost after surveying it.", MessageType.Info, null, "INFO");
+            ship.RouteStart = null;
+            return LaunchResult.Ok($"Probe launched to {_planets[ship.TargetPlanet].Name}.\nIt will arrive there at turn {ship.FinalTurnAction} and will be lost after surveying it.");
         }
 
         public void HandleShipClicked(Ship ship, List<TurnAction> turnActions, Planet[] planets, MessageManager messageManager)
@@ -734,7 +834,8 @@ namespace BroadenHorizons
             }
             else if (ship.Status == ShipStatus.InTransit)
             {
-                messageManager.Show($"Your {ship.Name} is travelling to {planets[ship.TargetPlanet].Name}", MessageType.Info, null, "INFO");
+                string heading = ship.TargetPlanet == ship.AssignedPlanet && ship.RouteStart != null ? "returning" : "travelling";
+                messageManager.Show($"Your {ship.Name} is {heading} to {planets[ship.TargetPlanet].Name}", MessageType.Info, null, "INFO");
             }
             else if (ship.Status == ShipStatus.UnderConstruction)
             {

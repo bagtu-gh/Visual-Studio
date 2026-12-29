@@ -21,6 +21,9 @@
         }
 
         public int Id => State.EmpireId;
+        /// <summary>View of the game from a rival empire, and who plays it. Null for the human player.</summary>
+        public GameSession Session { get; set; }
+        public OpponentAI Ai { get; set; }
         public RuntimeState State { get; }
         public List<TurnAction> TurnActions { get; }
         public List<Tech> Techs { get; }

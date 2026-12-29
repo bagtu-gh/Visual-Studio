@@ -86,7 +86,7 @@ namespace BroadenHorizons
             }
 
             // Ship maintenance: maintenance is applied to the planet the ship is assigned to
-            foreach (var ship in _shipManager.GetShipsOnPlanet(planetIndex))
+            foreach (var ship in _shipManager.GetShipsMaintainedBy(planetIndex))
             {
                 if (ship.Status == ShipStatus.UnderConstruction) continue; // skip maintenance for ships that are still being built
                 var st = GameData.ShipTypesByType[ship.TypeIndex];

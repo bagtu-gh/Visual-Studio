@@ -113,8 +113,12 @@ namespace BroadenHorizons
             _game = game;
         }
 
+        /// <summary>Optional colour stripe of the dialog; set it after calling Show.</summary>
+        public Color? Accent { get; set; }
+
         public void Show(string text, MessageType type, Action<bool> onResult = null, string title = null, bool isWarning = false)
         {
+            Accent = null;
             MessageText = string.IsNullOrEmpty(text) ? "No message provided" : text;
             Title = title;
             IsWarning = isWarning;
@@ -775,6 +779,8 @@ namespace BroadenHorizons
             Color innerPanelColor = IsWarning ? WarningInnerPanel : DialogInnerPanel;
 
             spriteBatch.Draw(pixel, innerRect, innerPanelColor);
+            if (Accent is Color accent)
+                spriteBatch.Draw(pixel, new Rectangle(innerRect.X, innerRect.Y, innerRect.Width, 6), accent);
 
             if (Type == MessageType.Selection && hoveredLineIndex >= 0 && hoveredLineIndex < lineHitRectangles.Count)
             {

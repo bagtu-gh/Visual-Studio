@@ -8,8 +8,8 @@ namespace BroadenHorizons.Screens
 {
     public class GalaxyMapScreen
     {
-        private const int OWNER_RING_MARGIN = 2;
-        private const int OWNER_RING_SIDES = 20;
+        private const int FREE_RING_MARGIN = 2;
+        private const int FREE_RING_SIDES = 20;
 
         private readonly BH _game;
 
@@ -66,6 +66,9 @@ namespace BroadenHorizons.Screens
         {
             _game.tooltipText = "";
             UpdateZoom(mouse);
+#if DEBUG
+            if (keyboard.IsKeyDown(Keys.F9) && !_game.WasKeyDown(Keys.F9)) _game.RevealRivals = !_game.RevealRivals;
+#endif
 
             // Keyboard panning covers the same screen distance at any zoom level
             float scrollStep = Constants.SCROLL_SPEED / _game.GalaxyZoom;
@@ -155,6 +158,8 @@ namespace BroadenHorizons.Screens
                         float size = Math.Max(GetPlanetSize(_game.Planets[i]), 16f / _game.GalaxyZoom);
                         if (dist <= size / 2)
                         {
+                            if (_game.TryShowRivalCard(i)) break;
+
                             if (_game.Planets[i].Status == PlanetStatus.Owned || _game.Planets[i].Status == PlanetStatus.Explored)
                             {
                                 _game.CurrentPlanet = i;
@@ -191,6 +196,7 @@ namespace BroadenHorizons.Screens
                 _game._spriteBatch.Draw(_game._pixel, WorldToScreen(star), Color.White);
             }
 
+            DrawTerritories();
             DrawShipRoutes();
 
             for (int i = 0; i < _game.Planets.Length; i++)
@@ -202,14 +208,11 @@ namespace BroadenHorizons.Screens
                     float scale = size / _game.Textures[_game.Planets[i].TextureId].Width;
                     _game._spriteBatch.Draw(_game.Textures[_game.Planets[i].TextureId], pos - new Vector2(size / 2, size / 2), null, _game.Planets[i].TintColor, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
                 }
-                if (_game.Planets[i].Status == PlanetStatus.Owned)
+                // Owned planets are shown by their territory; the ring marks explored planets still free
+                int owner = _game.KnownOwner(_game.Planets[i]);
+                if (owner == Planet.NoOwner && _game.Planets[i].Status == PlanetStatus.Explored)
                 {
-                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + OWNER_RING_MARGIN, OWNER_RING_SIDES, Color.White);
-                }
-
-                if (_game.Planets[i].Status == PlanetStatus.Explored)
-                {
-                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + OWNER_RING_MARGIN, OWNER_RING_SIDES, Color.OrangeRed);
+                    _game._spriteBatch.DrawCircle(_game._pixel, pos, size / 2 + FREE_RING_MARGIN, FREE_RING_SIDES, Color.Gray);
                 }
 
                 string planetName = _game.Planets[i].Name;
@@ -223,7 +226,8 @@ namespace BroadenHorizons.Screens
                 float labelX = pos.X + size / 2 + 5f;
                 float labelY = pos.Y + size / 8 - nameSize.Y / 2;
                 _game._spriteBatch.DrawRectangle(_game._pixel, new Rectangle((int)labelX, (int)labelY, (int)nameSize.X, (int)nameSize.Y), Color.Black * 0.8f);
-                _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(labelX, labelY), Color.White);
+                _game._spriteBatch.DrawString(_game._bitmapFont, planetName, new Vector2(labelX, labelY),
+                    owner == Planet.NoOwner ? Color.White : Players.Color(owner));
             }
 
             foreach (var ship in _game._shipManager.GetShipsInTransit())
@@ -244,6 +248,18 @@ namespace BroadenHorizons.Screens
             UIHelpers.DrawTooltip(_game._spriteBatch, _game.tooltipText, _game.mousePos, _game._bitmapFontTooltip, _game._pixel);
         }
 
+        private void DrawTerritories()
+        {
+            var owners = new int[_game.Planets.Length];
+            for (int i = 0; i < owners.Length; i++)
+                owners[i] = _game.KnownOwner(_game.Planets[i]);
+
+            Texture2D texture = _game._territory.GetTexture(_game.GraphicsDevice, _game.Planets, owners,
+                _game.Settings.MapWidth, _game.Settings.MapHeight);
+            _game._spriteBatch.Draw(texture, WorldToScreen(Vector2.Zero), null, Color.White, 0f, Vector2.Zero,
+                TerritoryMap.CellSize * _game.GalaxyZoom, SpriteEffects.None, 0f);
+        }
+
         private void DrawShipRoutes()
         {
             foreach (var ship in _game._shipManager.GetShipsInTransit())
@@ -255,7 +271,7 @@ namespace BroadenHorizons.Screens
                 Planet origin = _game.Planets[ship.AssignedPlanet];
                 Planet target = _game.Planets[ship.TargetPlanet];
                 DrawDottedLine(
-                    WorldToScreen(new Vector2(origin.XPos, origin.YPos)),
+                    WorldToScreen(ship.RouteStart ?? new Vector2(origin.XPos, origin.YPos)),
                     WorldToScreen(new Vector2(target.XPos, target.YPos)),
                     _game.GalaxyZoom);
             }
