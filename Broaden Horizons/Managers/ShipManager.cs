@@ -11,6 +11,7 @@ namespace BroadenHorizons
         private readonly Planet[] _planets = planets;
         private readonly List<Tech> _techs = techs;
         private readonly MessageManager _messageManager = messageManager;
+        private int EmpireId => runtime.EmpireId;
         private readonly List<Ship> _ships = new List<Ship>();
         private readonly Dictionary<ShipTypeEnum, int> _nextShipNumbers = new();
 
@@ -189,9 +190,9 @@ namespace BroadenHorizons
 
             var targetPlanet = _planets[ship.TargetPlanet];
 
-            if (targetPlanet.Status == PlanetStatus.ProbeEnRoute)
+            if (targetPlanet.StatusFor(EmpireId) == PlanetStatus.ProbeEnRoute)
             {
-                targetPlanet.Status = PlanetStatus.Explored;
+                targetPlanet.SetStatus(EmpireId, PlanetStatus.Explored);
             }
 
             messages.Add($"You have explored {targetPlanet.Name}. {ship.Name} was lost on arrival.");
@@ -235,7 +236,7 @@ namespace BroadenHorizons
             var targetPlanet = _planets[ship.TargetPlanet];
 
             // Another colony ship may have arrived first: reinforce instead of wiping the existing colony.
-            if (targetPlanet.Status == PlanetStatus.Owned)
+            if (targetPlanet.StatusFor(EmpireId) == PlanetStatus.Owned)
             {
                 targetPlanet.Population += Constants.COLONY_POPULATION_COST;
                 targetPlanet.Food += Constants.COLONY_FOOD_CARGO;
@@ -246,7 +247,7 @@ namespace BroadenHorizons
                 return;
             }
 
-            targetPlanet.Status = PlanetStatus.Owned;
+            targetPlanet.Colonize(EmpireId);
             targetPlanet.Habitat[0] = 0; // City
             targetPlanet.HabitatPopulated[0] = true;
             targetPlanet.Improvements[0] = -1;
@@ -289,8 +290,8 @@ namespace BroadenHorizons
         {
             var planet = _planets[ship.AssignedPlanet];
 
-            if (planet.Status != PlanetStatus.Owned &&
-                planet.Status != PlanetStatus.Explored)
+            if (planet.StatusFor(EmpireId) != PlanetStatus.Owned &&
+                planet.StatusFor(EmpireId) != PlanetStatus.Explored)
             {
                 return;
             }
@@ -360,7 +361,7 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && _planets[i].Status == PlanetStatus.Unexplored)
+                if (i != ship.AssignedPlanet && _planets[i].StatusFor(EmpireId) == PlanetStatus.Unexplored)
                 {
                     float distance = Vector2.Distance(
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
@@ -404,7 +405,7 @@ namespace BroadenHorizons
             var planetData = new List<(int PlanetIndex, string name, float Distance, int TurnsNeeded, int EnergyNeeded, bool HasEnoughEnergy, string OptionString)>();
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && _planets[i].Status == PlanetStatus.Owned)
+                if (i != ship.AssignedPlanet && _planets[i].StatusFor(EmpireId) == PlanetStatus.Owned)
                 {
                     float distance = Vector2.Distance(
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
@@ -443,7 +444,7 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && (_planets[i].Status == PlanetStatus.Explored || _planets[i].Status == PlanetStatus.Owned))
+                if (i != ship.AssignedPlanet && (_planets[i].StatusFor(EmpireId) == PlanetStatus.Explored || _planets[i].StatusFor(EmpireId) == PlanetStatus.Owned))
                 {
                     float distance = Vector2.Distance(
                         new Vector2(_planets[ship.AssignedPlanet].XPos, _planets[ship.AssignedPlanet].YPos),
@@ -544,7 +545,7 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (i != ship.AssignedPlanet && _planets[i].Status == PlanetStatus.Explored)
+                if (i != ship.AssignedPlanet && _planets[i].StatusFor(EmpireId) == PlanetStatus.Explored)
                 {
                     float distance = Vector2.Distance(
                         new Vector2(origin.XPos, origin.YPos),
@@ -632,7 +633,7 @@ namespace BroadenHorizons
             if (!CanPrepareColonyShip(ship, out reason))
                 return false;
 
-            if (_planets[targetPlanet].Status != PlanetStatus.Explored)
+            if (_planets[targetPlanet].StatusFor(EmpireId) != PlanetStatus.Explored || _planets[targetPlanet].IsColonyOfOther(EmpireId))
             {
                 reason = "Only explored, unowned planets can be colonized.";
                 return false;
@@ -704,9 +705,9 @@ namespace BroadenHorizons
             ship.Status = ShipStatus.InTransit;
             ship.FinalTurnAction = data.Turn + travelTurns;
 
-            if (_planets[ship.TargetPlanet].Status == PlanetStatus.Unexplored)
+            if (_planets[ship.TargetPlanet].StatusFor(EmpireId) == PlanetStatus.Unexplored)
             {
-                _planets[ship.TargetPlanet].Status = PlanetStatus.ProbeEnRoute;
+                _planets[ship.TargetPlanet].SetStatus(EmpireId, PlanetStatus.ProbeEnRoute);
             }
             _messageManager.Show($"Probe launched to {_planets[ship.TargetPlanet].Name}.\nIt will arrive there at turn {ship.FinalTurnAction} and will be lost after surveying it.", MessageType.Info, null, "INFO");
         }

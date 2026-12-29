@@ -10,12 +10,18 @@ namespace BroadenHorizons
     {
         private GameSession _session => sessionProvider();
         private bool _techResearchedThisTurn;
+        private int EmpireId => _session.State.EmpireId;
 
         /// <summary>Applies the rules of one turn without showing anything, and returns what happened.</summary>
         public List<string> ResolveTurn()
         {
             _session.State.AdvanceTurn();
+            return ResolveEmpire();
+        }
 
+        /// <summary>The turn of one empire, once the turn counter has already moved on.</summary>
+        public List<string> ResolveEmpire()
+        {
             ResetRecruitmentFlags();
             ProcessPlanetProduction();
 
@@ -65,7 +71,7 @@ namespace BroadenHorizons
             int turnsPlayed = state.Turn - 1;
             ScoreBreakdown score = ScoreBreakdown.Calculate(_session.World.Planets, _session.World.Technologies, _session.State);
             int target = ScoreRules.TargetScore(settings.Difficulty, settings.TurnLimit);
-            bool extinct = !_session.World.Planets.Any(p => p.Status == PlanetStatus.Owned && p.Population > 0);
+            bool extinct = !_session.World.Planets.Any(p => p.StatusFor(EmpireId) == PlanetStatus.Owned && p.Population > 0);
 
             if (!extinct && score.Total >= target)
             {
@@ -95,6 +101,8 @@ namespace BroadenHorizons
         {
             for (int p = 0; p < _session.World.Planets.Length; p++)
             {
+                if (_session.World.Planets[p].IsColonyOfOther(EmpireId)) continue;
+
                 var production = _session.Services.Production.CalculateProduction(p);
 
                 _session.World.Planets[p].Food += production.Food;
@@ -398,6 +406,8 @@ namespace BroadenHorizons
         {
             foreach (var planet in _session.World.Planets)
             {
+                if (planet.IsColonyOfOther(EmpireId)) continue;
+
                 while (planet.Population < Functions.GetPlanetPopulation(planet, PopulationAllocationType.Assigned))
                 {
                     // Specialists are lost first, then regions
@@ -439,7 +449,7 @@ namespace BroadenHorizons
         {
             foreach (var planet in _session.World.Planets)
             {
-                if (planet.Status != PlanetStatus.Owned)
+                if (planet.StatusFor(EmpireId) != PlanetStatus.Owned)
                     continue;
 
                 if (planet.Food < 0)

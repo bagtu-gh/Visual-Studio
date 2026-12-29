@@ -39,9 +39,9 @@ namespace BroadenHorizons
             {
                 if (planet == null) continue;
 
-                if (planet.Status == PlanetStatus.Explored)
+                if (planet.StatusFor(state.EmpireId) == PlanetStatus.Explored && planet.OwnerId == Planet.NoOwner)
                     explored += ScoreRules.EXPLORED_PLANET;
-                if (planet.Status != PlanetStatus.Owned) continue;
+                if (planet.StatusFor(state.EmpireId) != PlanetStatus.Owned) continue;
 
                 owned += ScoreRules.OWNED_PLANET;
                 colonists += planet.Population;

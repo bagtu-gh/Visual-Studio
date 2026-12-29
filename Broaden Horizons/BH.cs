@@ -304,6 +304,11 @@ namespace BroadenHorizons
                         Planets[i].RegionBonusRegions = [.. Enumerable.Repeat(-1, 37)];
                     if (Planets[i].RegionBonuses == null)
                         Planets[i].RegionBonuses = [];
+                    Planets[i].RivalStatus ??= [];
+
+                    // Saves made before planets had an owner: every colony belongs to the human player
+                    if (Planets[i].OwnerId == Planet.NoOwner && Planets[i].Status == PlanetStatus.Owned)
+                        Planets[i].OwnerId = Planet.HumanEmpire;
                 }
             }
 
@@ -320,10 +325,12 @@ namespace BroadenHorizons
                 RegionDatas[i] = new RegionData();
 
             _regionBonusManager.UpdateHabitats(HabitatTypes);
-            _unitManager = new UnitManager(Planets, TurnActions, State, UnitTypes);
-            _shipManager = new ShipManager(TurnActions, Planets, Techs, _messageManager, State);
-            _productionManager = new ProductionManager(Planets, HabitatTypes, UnitTypes, PlanetImprovements, _regionBonusManager, _unitManager, _shipManager, Techs);
-            _techManager = new TechManager(Techs, Settings.StartingScience, _messageManager);
+            var human = new Empire(State, Settings, Planets, TurnActions, Techs, HabitatTypes, UnitTypes,
+                PlanetImprovements, _regionBonusManager, _messageManager);
+            _unitManager = human.Units;
+            _shipManager = human.Ships;
+            _productionManager = human.Production;
+            _techManager = human.Technology;
         }
 
         internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)

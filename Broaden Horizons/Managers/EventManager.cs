@@ -25,7 +25,9 @@ namespace BroadenHorizons
             var candidates = new List<(GameEvent Event, IReadOnlyList<object> Targets)>();
             foreach (GameEvent gameEvent in _events)
             {
-                IReadOnlyList<object> targets = gameEvent.GetValidTargets(session);
+                // An empire's events only fall on its own planets
+                IReadOnlyList<object> targets = [.. gameEvent.GetValidTargets(session)
+                    .Where(t => t is not Planet planet || planet.OwnerId == session.State.EmpireId)];
                 if (targets.Count > 0)
                     candidates.Add((gameEvent, targets));
             }

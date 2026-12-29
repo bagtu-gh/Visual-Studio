@@ -2,8 +2,19 @@ namespace BroadenHorizons
 {
     public sealed class RuntimeState
     {
-        public int Turn { get; set; } = 1;
-        public int NextId { get; set; }
+        public RuntimeState() : this(Planet.HumanEmpire, new MatchClock()) { }
+
+        public RuntimeState(int empireId, MatchClock clock)
+        {
+            EmpireId = empireId;
+            Clock = clock;
+        }
+
+        /// <summary>The empire this state belongs to.</summary>
+        public int EmpireId { get; }
+        public MatchClock Clock { get; }
+        public int Turn { get => Clock.Turn; set => Clock.Turn = value; }
+        public int NextId { get => Clock.NextId; set => Clock.NextId = value; }
         public GameResult Result { get; set; }
         public int FinalScore { get; set; }
 
@@ -33,7 +44,7 @@ namespace BroadenHorizons
         }
         public int CurrentPlanet { get; set; } = -1;
         public bool[] RecruitedThisTurn { get; set; } = [];
-        public int AllocateId() => NextId++;
-        public void AdvanceTurn() => Turn++;
+        public int AllocateId() => Clock.NextId++;
+        public void AdvanceTurn() => Clock.Turn++;
     }
 }

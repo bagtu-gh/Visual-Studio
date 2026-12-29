@@ -218,7 +218,7 @@ namespace BroadenHorizons
                 planet.Food = settings.StartingFood;
                 planet.Mat = settings.StartingMaterials;
                 planet.Energy = settings.StartingEnergy;
-                planet.Status = PlanetStatus.Owned;
+                planet.Colonize(Planet.HumanEmpire);
                 planet.Population = settings.StartingPopulation;
                 planet.HabitatPopulated[0] = true;
             }

@@ -17,7 +17,37 @@ namespace BroadenHorizons
         public List<int> OccupiedByUnit { get; set; } = [.. Enumerable.Repeat(-1, 37)];
         public List<string> RegionBonuses { get; set; } = [];
         public List<int> RegionBonusRegions { get; set; } = [.. Enumerable.Repeat(-1, 37)];
+
+        // Ownership and exploration. Status is what the human player sees, so screens read it directly;
+        // rules that run for any empire use StatusFor, SetStatus and Colonize.
+        public const int NoOwner = -1;
+        public const int HumanEmpire = 0;
         public PlanetStatus Status { get; set; } = PlanetStatus.Unexplored;
+        public int OwnerId { get; set; } = NoOwner;
+        /// <summary>Exploration of the empires other than the human one.</summary>
+        public Dictionary<int, PlanetStatus> RivalStatus { get; set; } = [];
+
+        public PlanetStatus StatusFor(int empireId)
+        {
+            if (empireId == HumanEmpire) return Status;
+            if (OwnerId == empireId) return PlanetStatus.Owned;
+            return RivalStatus.GetValueOrDefault(empireId, PlanetStatus.Unexplored);
+        }
+
+        public void SetStatus(int empireId, PlanetStatus status)
+        {
+            if (empireId == HumanEmpire) Status = status;
+            else RivalStatus[empireId] = status;
+        }
+
+        public void Colonize(int empireId)
+        {
+            OwnerId = empireId;
+            SetStatus(empireId, PlanetStatus.Owned);
+        }
+
+        /// <summary>True when the planet is the colony of a different empire.</summary>
+        public bool IsColonyOfOther(int empireId) => OwnerId != NoOwner && OwnerId != empireId;
         /// <summary>Specialists per resource, indexed by <see cref="ResourceType"/>.</summary>
         public int[] Specialists { get; set; } = new int[4];
         public int Food { get; set; } = 0;

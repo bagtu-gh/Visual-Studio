@@ -33,7 +33,7 @@ namespace BroadenHorizons
         {
             Megaproject project = MegaprojectRules.All[index];
             int[] paid = state.ProjectPaid[index];
-            var owned = planets.Where(p => p.Status == PlanetStatus.Owned).Select(p => (Planet: p, Stores: stores(p))).ToList();
+            var owned = planets.Where(p => p.StatusFor(state.EmpireId) == PlanetStatus.Owned).Select(p => (Planet: p, Stores: stores(p))).ToList();
 
             var food = Share(owned.Select(o => (o.Planet, o.Stores.Food - MegaprojectRules.KEEP_FOOD)),
                 Instalment(project.Food, paid[0], project.MinTurns));

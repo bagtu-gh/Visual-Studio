@@ -7,6 +7,7 @@ namespace BroadenHorizons
     public class ProductionManager
     {
         private Planet[] _planets;
+        private readonly int _empireId;
         private List<HabitatType> _habitatTypes;
         private IReadOnlyDictionary<UnitTypeEnum, UnitType> _unitTypesByType;
         private List<PlanetImprovement> _planetImprovements;
@@ -23,8 +24,10 @@ namespace BroadenHorizons
             RegionBonusManager regionBonusManager,
             UnitManager unitManager,
             ShipManager shipManager,
-            List<Tech> techs)
+            List<Tech> techs,
+            int empireId = Planet.HumanEmpire)
         {
+            _empireId = empireId;
             _planets = planets;
             _habitatTypes = habitatTypes;
             _unitTypesByType = unitTypes.ToDictionary(unitType => unitType.Type);
@@ -237,7 +240,7 @@ namespace BroadenHorizons
                 int total = 0;
                 for (int i = 0; i < _planets.Length; i++)
                 {
-                    if (_planets[i] != null && _planets[i].Status == PlanetStatus.Owned)
+                    if (_planets[i] != null && _planets[i].StatusFor(_empireId) == PlanetStatus.Owned)
                         total += GetResourceAmount(CalculateProduction(i), resourceType);
                 }
                 return total;
@@ -346,7 +349,7 @@ namespace BroadenHorizons
 
             for (int i = 0; i < _planets.Length; i++)
             {
-                if (_planets[i] == null || _planets[i].Status != PlanetStatus.Owned) continue;
+                if (_planets[i] == null || _planets[i].StatusFor(_empireId) != PlanetStatus.Owned) continue;
 
                 int total = productionType switch
                 {
