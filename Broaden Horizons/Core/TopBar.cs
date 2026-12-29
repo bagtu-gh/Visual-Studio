@@ -80,6 +80,11 @@ namespace BroadenHorizons
             _pixel = pixel;
         }
 
+        /// <summary>Area of the turn and score text.</summary>
+        public Rectangle StatusBounds(TopBarMode mode, int turn) =>
+            new(0, 0, (int)(Constants.PLANET_TOP_BAR_LEFT_PAD + _font.MeasureString(GetStatusLabel(mode, turn)).Width),
+                Constants.TOP_BAR_HEIGHT);
+
         /// <summary>
         /// Unified method to draw the top bar in either Global or Planet mode.
         /// </summary>

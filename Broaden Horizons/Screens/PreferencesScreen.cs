@@ -250,7 +250,9 @@ namespace BroadenHorizons.Screens
             for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
                 DrawOption(GetTurnLimitButtonBounds(i), ScoreRules.TurnLimits[i].ToString(), _pending.TurnLimit == ScoreRules.TurnLimits[i]);
 
-            string goal = $"Goal: reach {ScoreRules.TargetScore(_pending.Difficulty, _pending.TurnLimit)} points in {_pending.TurnLimit} turns";
+            string goal = _pending.Rivals > 0
+                ? $"Goal: have the highest score after {_pending.TurnLimit} turns"
+                : $"Goal: reach {ScoreRules.TargetScore(_pending.Difficulty, _pending.TurnLimit)} points in {_pending.TurnLimit} turns";
             float goalWidth = _game._bitmapFont.MeasureString(goal).Width;
             _game._spriteBatch.DrawString(_game._bitmapFont, goal, new Vector2((int)(Constants.SCREEN_WIDTH - goalWidth) / 2, 705), Constants.UI_TEXT);
 

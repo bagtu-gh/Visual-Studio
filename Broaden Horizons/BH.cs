@@ -41,7 +41,7 @@ namespace BroadenHorizons
         internal PlanetActions _planetActions;
         internal Vector2 ScrollOffset = Vector2.Zero;
         internal float GalaxyZoom = 1f;
-        public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen, Megaprojects }
+        public enum GameState { MainMenu, Preferences, GalaxyMap, PlanetScreen, PlanetList, TechTree, ShipList, SaveLoadScreen, Megaprojects, Scores }
         public enum SaveLoadMode { Load, Save }
         internal GameState CurrentState = GameState.MainMenu;
         private GameState _lastUpdateState = GameState.MainMenu;
@@ -151,6 +151,7 @@ namespace BroadenHorizons
         internal PreferencesScreen _preferencesScreen;
         internal SaveLoadScreen _saveLoadScreen;
         internal MegaprojectScreen _megaprojectScreen;
+        internal ScoreScreen _scoreScreen;
         internal Dictionary<int, Vector2> _planetNameSizeCache = new Dictionary<int, Vector2>();
 
         public BH()
@@ -172,9 +173,12 @@ namespace BroadenHorizons
             _preferencesScreen = new PreferencesScreen(this);
             _saveLoadScreen = new SaveLoadScreen(this);
             _megaprojectScreen = new MegaprojectScreen(this);
+            _scoreScreen = new ScoreScreen(this);
             _messageManager = new MessageManager(this);
             _endTurnManager = new EndTurnManager(() => Session);
             _endTurnManager.TurnEnded = FinishTurn;
+            _endTurnManager.BestRivalScore = () => Rivals.Count > 0 ? CurrentScores().Skip(1).Max(score => score.Total) : null;
+            _endTurnManager.ShowFinalRanking = () => CurrentState = GameState.Scores;
             _eventManager = new EventManager(() => Session, Rand, GameData.GameEvents);
         }
 
@@ -579,6 +583,10 @@ namespace BroadenHorizons
                     {
                         _megaprojectScreen.Update(gameTime, keyboard, mouse);
                     }
+                    else if (CurrentState == GameState.Scores)
+                    {
+                        _scoreScreen.Update(gameTime, keyboard, mouse);
+                    }
                 }
 
                 _prevKeyboard = keyboard;
@@ -647,6 +655,10 @@ namespace BroadenHorizons
             else if (CurrentState == GameState.Megaprojects)
             {
                 _megaprojectScreen.Draw(gameTime);
+            }
+            else if (CurrentState == GameState.Scores)
+            {
+                _scoreScreen.Draw(gameTime);
             }
             _messageManager.Draw(_spriteBatch, _pixel, _bitmapFontMessages, Constants.SCREEN_WIDTH, Constants.SCREEN_HEIGHT, graphicsDevice: GraphicsDevice);
             _spriteBatch.End();

@@ -132,14 +132,29 @@ namespace BroadenHorizons
             return report;
         }
 
-        internal void RecordScores()
+        internal void RecordScores() => ScoreHistory.Add([.. CurrentScores().Select(score => score.Total)]);
+
+        /// <summary>Score of every player right now, indexed by empire.</summary>
+        internal ScoreBreakdown[] CurrentScores() =>
+        [
+            ScoreBreakdown.Calculate(Planets, Techs, State),
+            .. Rivals.Select(rival => ScoreBreakdown.Calculate(Planets, rival.Techs, rival.State))
+        ];
+
+        /// <summary>The player's place in the ranking; ties go to the player.</summary>
+        private int HumanPosition()
         {
-            var scores = new int[Rivals.Count + 1];
-            scores[0] = ScoreBreakdown.Calculate(Planets, Techs, State).Total;
-            foreach (Empire rival in Rivals)
-                scores[rival.Id] = ScoreBreakdown.Calculate(Planets, rival.Techs, rival.State).Total;
-            ScoreHistory.Add(scores);
+            ScoreBreakdown[] scores = CurrentScores();
+            return 1 + scores.Skip(1).Count(score => score.Total > scores[0].Total);
         }
+
+        private static string Ordinal(int position) => position switch
+        {
+            1 => "1st",
+            2 => "2nd",
+            3 => "3rd",
+            _ => $"{position}th"
+        };
 
         /// <summary>Owner of a planet as far as the human player knows, or Planet.NoOwner.</summary>
         internal int KnownOwner(Planet planet) =>

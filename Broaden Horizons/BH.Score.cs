@@ -14,6 +14,7 @@ namespace BroadenHorizons
             {
                 GameResult.Victory => $"SCORE: {State.FinalScore} (WON)",
                 GameResult.Defeat => $"SCORE: {State.FinalScore} (LOST)",
+                _ when Rivals.Count > 0 => $"SCORE: {score} ({Ordinal(HumanPosition())} of {Rivals.Count + 1})",
                 _ => running ? $"SCORE: {score}/{ScoreRules.TargetScore(Settings.Difficulty, Settings.TurnLimit)}" : $"SCORE: {score}"
             };
             return $"{turnText}   {scoreText}";
@@ -26,9 +27,11 @@ namespace BroadenHorizons
                 ? $"\nBuilding {MegaprojectRules.All[State.ActiveProject].Name}: {MegaprojectManager.PercentDone(State, State.ActiveProject)}%"
                 : "";
             string goal = State.Result == GameResult.None && Settings.TurnLimit > 0
-                ? $"\nGoal: {ScoreRules.TargetScore(Settings.Difficulty, Settings.TurnLimit)} points by turn {Settings.TurnLimit}"
+                ? Rivals.Count > 0
+                    ? $"\nGoal: the highest score after turn {Settings.TurnLimit}"
+                    : $"\nGoal: {ScoreRules.TargetScore(Settings.Difficulty, Settings.TurnLimit)} points by turn {Settings.TurnLimit}"
                 : "";
-            return $"Current score: {score.Total}\n{score.Describe()}{project}{goal}";
+            return $"Current score: {score.Total}\n{score.Describe()}{project}{goal}\nClick or press R for the ranking";
         }
     }
 }

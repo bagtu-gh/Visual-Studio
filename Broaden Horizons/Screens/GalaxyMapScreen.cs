@@ -92,6 +92,15 @@ namespace BroadenHorizons.Screens
                 _game.CurrentState = BH.GameState.TechTree;
             }
 
+            bool statusClicked = mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released &&
+                _game._topBar.StatusBounds(TopBarRenderer.TopBarMode.Global, _game.State.Turn).Contains(mouse.Position);
+            if (statusClicked || keyboard.IsKeyDown(Keys.R) && !_game.WasKeyDown(Keys.R))
+            {
+                _game.PrevState = _game.CurrentState;
+                _game.CurrentState = BH.GameState.Scores;
+                return;
+            }
+
             if (keyboard.IsKeyDown(Keys.M) && !_game.WasKeyDown(Keys.M))
             {
                 _game.ShowMegaprojects();

@@ -56,6 +56,8 @@ Score and victory
 - Points count what you have now: colonized planet 100, explored planet 10, explored region 2, improvement 15 (+5 with a worker),
   technology 20 per column of the tree, 1 per 10 population.
 - Hover the turn and score in the top bar to see the breakdown.
+- R or a click on the score (galaxy map) shows the ranking, the points by category and the score chart.
+- With rivals there is no target score: the highest score when the turns run out wins, and ties go to you.
 
 Megaprojects (M on the galaxy map)
 - Huge works that turn surplus into points: Grand Monument (500), Space Elevator (1200) and Genesis Ark (2500).

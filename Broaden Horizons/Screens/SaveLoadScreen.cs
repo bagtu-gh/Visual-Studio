@@ -112,9 +112,6 @@ namespace BroadenHorizons.Screens
                 overCancel ? Constants.UI_CARD_HOVER : Constants.UI_CARD, _game._bitmapFont,
                 outlineColor: overCancel ? Constants.UI_SELECTED_BORDER : Constants.UI_BORDER);
 
-            string footer = "Press Esc to return.";
-            Vector2 footerSize = _game._bitmapFont.MeasureString(footer);
-            _game._spriteBatch.DrawString(_game._bitmapFont, footer, new Vector2((Constants.SCREEN_WIDTH - footerSize.X) / 2, cancelButton.Y + cancelButton.Height + 15), Constants.UI_MUTED);
         }
 
         private void DrawSaveSlot(int slotIndex, BH.SaveSlotInfo slotInfo)

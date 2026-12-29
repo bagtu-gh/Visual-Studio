@@ -45,6 +45,11 @@ namespace BroadenHorizons
         /// <summary>Plays everything that follows the player's turn and may add news to its summary.</summary>
         public Action<List<string>> TurnEnded { get; set; }
 
+        /// <summary>Best score among the rivals, or null when playing alone.</summary>
+        public Func<int?> BestRivalScore { get; set; }
+        /// <summary>Shows how a game against rivals ended.</summary>
+        public Action ShowFinalRanking { get; set; }
+
         public void EndTurn(GameTime gameTime)
         {
             List<string> summary = ResolveTurn();
@@ -56,7 +61,12 @@ namespace BroadenHorizons
             if (EvaluateGame() is { } ending)
             {
                 // The result is shown in its own dialog once the summary is closed
-                afterSummary = _ => _session.Services.Messages.Show(ending.Message, MessageType.Info, null, ending.Title);
+                bool contested = BestRivalScore?.Invoke() != null;
+                afterSummary = _ =>
+                {
+                    if (contested) ShowFinalRanking?.Invoke();
+                    else _session.Services.Messages.Show(ending.Message, MessageType.Info, null, ending.Title);
+                };
                 logText = $"{ending.Message}\n\n{summaryText}";
             }
 
@@ -76,6 +86,18 @@ namespace BroadenHorizons
             ScoreBreakdown score = ScoreBreakdown.Calculate(_session.World.Planets, _session.World.Technologies, _session.State);
             int target = ScoreRules.TargetScore(settings.Difficulty, settings.TurnLimit);
             bool extinct = !_session.World.Planets.Any(p => p.StatusFor(EmpireId) == PlanetStatus.Owned && p.Population > 0);
+
+            // Against rivals there is no target: the highest score when the turns run out wins
+            if (BestRivalScore?.Invoke() is int best)
+            {
+                if (!extinct && turnsPlayed < settings.TurnLimit) return null;
+
+                state.Result = !extinct && score.Total >= best ? GameResult.Victory : GameResult.Defeat;
+                state.FinalScore = score.Total;
+                string cause = extinct ? "Your population has died out." : $"The {settings.TurnLimit} turns are over.";
+                return (state.Result == GameResult.Victory ? "VICTORY" : "DEFEAT",
+                    $"{cause}\n\nYour score: {score.Total}\nBest rival: {best}");
+            }
 
             if (!extinct && score.Total >= target)
             {

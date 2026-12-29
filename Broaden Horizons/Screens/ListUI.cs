@@ -67,8 +67,10 @@ namespace BroadenHorizons.Screens
         }
 
         /// <summary>Title of a column that cannot be sorted.</summary>
-        public static void DrawColumnHeader(BH game, int x, string text) =>
-            DrawText(game, game._bitmapFontTooltip, text.ToUpper(), x, HeaderY, Muted);
+        public static void DrawColumnHeader(BH game, int x, string text) => DrawColumnHeader(game, x, HeaderY, text);
+
+        public static void DrawColumnHeader(BH game, int x, int centreY, string text) =>
+            DrawText(game, game._bitmapFontTooltip, text.ToUpper(), x, centreY, Muted);
 
         public static void DrawColumnHeader(BH game, ColumnSort sort, int column, int x, string text)
         {
