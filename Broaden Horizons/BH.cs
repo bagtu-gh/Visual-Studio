@@ -342,6 +342,7 @@ namespace BroadenHorizons
             Rivals = [.. Enumerable.Range(1, Settings.Rivals).Select(CreateRival)];
             ScoreHistory = [];
             _territory.Reset();
+            RevealRivals = false; // the debug view never carries over to another game
         }
 
         internal static List<Tech> CloneTechnologies(IEnumerable<Tech> technologies)

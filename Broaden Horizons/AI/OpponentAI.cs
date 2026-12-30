@@ -8,10 +8,38 @@ namespace BroadenHorizons
     /// </summary>
     public sealed class OpponentAI
     {
+        /// <summary>What a rival does at each difficulty. No level gets extra resources.</summary>
+        private readonly record struct Skill(
+            int TurnsPerPlan,        // orders are given once every this many turns
+            int MaxProbes,
+            int MaxColonyShips,      // colony ships it can have at once
+            bool Specialists,
+            bool Megaprojects);
+
+        private static Skill SkillFor(Difficulty difficulty) => difficulty switch
+        {
+            Difficulty.Easy => new Skill(3, 1, 1, false, false),
+            Difficulty.Hard => new Skill(1, 5, 3, true, true),
+            _ => new Skill(2, 2, 1, true, true)
+        };
+
+        private Skill Level => SkillFor(Game.Settings.Difficulty);
+
+        /// <summary>What rivals do at a difficulty, for the preferences screen.</summary>
+        public static string[] Describe(Difficulty difficulty)
+        {
+            Skill skill = SkillFor(difficulty);
+            return
+            [
+                skill.TurnsPerPlan == 1 ? "Give orders every turn" : $"Give orders every {skill.TurnsPerPlan} turns",
+                skill.MaxColonyShips == 1 ? "One colony ship at a time" : $"Up to {skill.MaxColonyShips} colony ships at once",
+                skill.Specialists ? "Use specialists" : "No specialists",
+                skill.Megaprojects ? "Build megaprojects" : "No megaprojects"
+            ];
+        }
+
         private const int FoodSurplusWanted = 4;
         private const int EnergyReserve = 20;
-        private const int MaxProbes = 3;
-
         // Expansion first, then production, then whatever is cheapest
         private static readonly int[] ResearchOrder = [0, 3, 13, 9, 1, 2, 4, 17, 5, 18, 14, 8, 19, 6, 15, 22, 16, 23];
 
@@ -31,8 +59,11 @@ namespace BroadenHorizons
         public List<string> PlanTurn()
         {
             _log = [];
+            // Slower rivals spread their turns so that they do not all think at once
+            if ((Game.State.Turn + Me) % Level.TurnsPerPlan != 0 && Game.State.Turn > 1) return _log;
+
             StartResearchIfNeeded();
-            StartProjectIfAffordable();
+            if (Level.Megaprojects) StartProjectIfAffordable();
 
             for (int i = 0; i < Game.World.Planets.Length; i++)
             {
@@ -45,7 +76,7 @@ namespace BroadenHorizons
                 PopulateRegions(i);
                 Recruit(i);
                 OrderUnits(i);
-                AssignSpecialists(i);
+                if (Level.Specialists) AssignSpecialists(i);
             }
 
             return _log;
@@ -141,12 +172,13 @@ namespace BroadenHorizons
             Planet planet = Game.World.Planets[planetIndex];
             var ships = Game.Services.Ships.Ships;
 
-            if (HasColonyTarget() && ships.All(s => s.TypeIndex != ShipTypeEnum.ColonyShip) &&
+            int colonyShips = ships.Count(s => s.TypeIndex == ShipTypeEnum.ColonyShip);
+            if (colonyShips < Level.MaxColonyShips && colonyShips < Game.World.Planets.Count(IsColonyTarget) &&
                 TryRecruitShip(planetIndex, ShipTypeEnum.ColonyShip))
                 return;
 
             if (Game.World.Planets.Any(p => p.StatusFor(Me) == PlanetStatus.Unexplored) &&
-                ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe) < MaxProbes &&
+                ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe) < Level.MaxProbes &&
                 TryRecruitShip(planetIndex, ShipTypeEnum.Probe))
                 return;
 
@@ -366,7 +398,9 @@ namespace BroadenHorizons
 
             // Best affordable destination: temperate and large
             int target = Enumerable.Range(0, Game.World.Planets.Length)
-                .Where(i => IsColonyTarget(Game.World.Planets[i]) && Trip(ship, planetIndex, i).Energy <= origin.Energy)
+                .Where(i => IsColonyTarget(Game.World.Planets[i]) &&
+                    !Game.Services.Ships.Ships.Any(s => s.TypeIndex == ShipTypeEnum.ColonyShip &&
+                                                        s.Status == ShipStatus.InTransit && s.TargetPlanet == i) && Trip(ship, planetIndex, i).Energy <= origin.Energy)
                 .OrderByDescending(i => Game.World.Planets[i].Dimens * 2 - Math.Abs(28 - Game.World.Planets[i].Temperature))
                 .DefaultIfEmpty(-1)
                 .First();

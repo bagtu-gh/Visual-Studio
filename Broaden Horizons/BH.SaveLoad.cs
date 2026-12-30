@@ -36,6 +36,7 @@ namespace BroadenHorizons
             public List<Unit> Units { get; set; }
             public int NextID { get; set; } = 0;
             public int TurnLimit { get; set; }
+            public Difficulty Difficulty { get; set; }
             public GameResult Result { get; set; }
             public int FinalScore { get; set; }
             public int ActiveProject { get; set; } = -1;
@@ -79,7 +80,7 @@ namespace BroadenHorizons
             public bool[] ProjectDone { get; set; }
         }
 
-        internal const int CurrentSaveVersion = 7;
+        internal const int CurrentSaveVersion = 8;
 
         // -----------------------------
         // JSON Options
@@ -273,6 +274,7 @@ namespace BroadenHorizons
                 Units = _unitManager._units,
                 NextID = State.NextId,
                 TurnLimit = Settings.TurnLimit,
+                Difficulty = Settings.Difficulty,
                 Result = State.Result,
                 FinalScore = State.FinalScore,
                 ActiveProject = State.ActiveProject,
@@ -340,6 +342,7 @@ namespace BroadenHorizons
             Settings.Rivals = state.Rivals.Count;
             Settings.Density = state.Density;
             Settings.MapSize = state.MapSize;
+            Settings.Difficulty = state.Difficulty;
             if (state.EventsEnabled.HasValue) Settings.EventsEnabled = state.EventsEnabled.Value;
 
             // 1) Restore World Data (Planets, TurnActions, etc. — preserves Name/Dimens/Status)

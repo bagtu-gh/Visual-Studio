@@ -14,21 +14,25 @@ namespace BroadenHorizons.Screens
         private readonly Difficulty[] _difficultyOptions = [Difficulty.Easy, Difficulty.Normal, Difficulty.Hard];
         private readonly MapSize[] _mapSizeOptions = [MapSize.Small, MapSize.Medium, MapSize.Large, MapSize.Huge];
         private const int LEFT_MARGIN = 120;
-        private const int MAP_SIZE_X = 820;                 // map size buttons share the row with the density buttons
+        private const int RIGHT_COLUMN_X = 820;
+        private const int EVENTS_X = 1340;
         private const int BUTTON_WIDTH = 150;
         private const int BUTTON_HEIGHT = 50;
         private const int BUTTON_SPACING = 20;
-        private const int PLANET_LABEL_Y = 130;
-        private const int PLANET_BUTTONS_Y = 180;
-        private const int DIFFICULTY_CARDS_Y = 320;
-        private const int DIFFICULTY_CARD_HEIGHT = 220;
-        private const int DIFFICULTY_CARD_SPACING = 20;
-        private const int EVENT_LABEL_Y = 580;
-        private const int EVENT_BUTTONS_Y = 620;
-        private const int START_BUTTON_Y = 760;
-        private const int RIVALS_X = 490;
-        private const int RIVAL_BUTTON_WIDTH = 60;
-        private const int RIVAL_BUTTON_SPACING = 10;
+        private const int EVENT_BUTTON_WIDTH = 105;
+        private const int TITLE_Y = 50;
+        private const int GALAXY_LABEL_Y = 120;
+        private const int GALAXY_BUTTONS_Y = 150;
+        private const int GAME_LABEL_Y = 230;
+        private const int GAME_BUTTONS_Y = 260;
+        private const int DIFFICULTY_LABEL_Y = 350;
+        private const int CARDS_Y = 380;
+        private const int CARD_HEIGHT = 260;
+        private const int CARD_LINE_Y = 80;       // first text line, from the top of a card
+        private const int CARD_LINE_HEIGHT = 34;
+        private const int GOAL_Y = 685;
+        private const int START_BUTTON_Y = 750;
+        private const int START_BUTTON_WIDTH = 220;
 
         // Choices are edited on a copy of the settings and only applied when "Start Game" is pressed, so leaving
         // this screen with Esc never changes the rules of the game that is running.
@@ -51,70 +55,7 @@ namespace BroadenHorizons.Screens
             _game.tooltipText = "";
 
             if (mouse.LeftButton == ButtonState.Pressed && _game._prevMouse.LeftButton == ButtonState.Released)
-            {
-                for (int i = 0; i < _densityOptions.Length; i++)
-                {
-                    var rect = GetDensityButtonBounds(i);
-                    if (rect.Contains(mouse.Position))
-                    {
-                        _pending.Density = _densityOptions[i];
-                        return;
-                    }
-                }
-
-                for (int i = 0; i < _mapSizeOptions.Length; i++)
-                {
-                    if (GetMapSizeButtonBounds(i).Contains(mouse.Position))
-                    {
-                        _pending.MapSize = _mapSizeOptions[i];
-                        return;
-                    }
-                }
-
-                for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
-                {
-                    if (GetTurnLimitButtonBounds(i).Contains(mouse.Position))
-                    {
-                        _pending.TurnLimit = ScoreRules.TurnLimits[i];
-                        return;
-                    }
-                }
-
-                for (int i = 0; i <= Players.MaxRivals; i++)
-                {
-                    if (GetRivalButtonBounds(i).Contains(mouse.Position))
-                    {
-                        _pending.Rivals = i;
-                        return;
-                    }
-                }
-
-                for (int i = 0; i < _difficultyOptions.Length; i++)
-                {
-                    var rect = GetDifficultyCardBounds(i);
-                    if (rect.Contains(mouse.Position))
-                    {
-                        _pending.Difficulty = _difficultyOptions[i];
-                        return;
-                    }
-                }
-
-                for (int i = 0; i < _eventOptions.Length; i++)
-                {
-                    var rect = GetEventButtonBounds(i);
-                    if (rect.Contains(mouse.Position))
-                    {
-                        _pending.EventsEnabled = _eventOptions[i];
-                        return;
-                    }
-                }
-
-                var startGameButton = StartButtonBounds;
-                if (startGameButton.Contains(mouse.Position))
-                {
-                    StartGame();
-                }
-            }
+                Click(mouse.Position);
 
             if (keyboard.IsKeyDown(Keys.Escape) && !_game.WasKeyDown(Keys.Escape))
             {
@@ -122,32 +63,48 @@ namespace BroadenHorizons.Screens
             }
         }
 
-        private static Rectangle GetDensityButtonBounds(int index) =>
-            new(LEFT_MARGIN + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        private void Click(Point point)
+        {
+            for (int i = 0; i < _mapSizeOptions.Length; i++)
+                if (MapSizeBounds(i).Contains(point)) _pending.MapSize = _mapSizeOptions[i];
 
-        private static Rectangle GetEventButtonBounds(int index) =>
-            new(LEFT_MARGIN + index * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            for (int i = 0; i < _densityOptions.Length; i++)
+                if (DensityBounds(i).Contains(point)) _pending.Density = _densityOptions[i];
 
-        private static Rectangle StartButtonBounds => new((Constants.SCREEN_WIDTH - BUTTON_WIDTH) / 2, START_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            for (int i = 0; i <= Players.MaxRivals; i++)
+                if (RivalBounds(i).Contains(point)) _pending.Rivals = i;
 
-        private static Rectangle GetMapSizeButtonBounds(int index) =>
-            new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), PLANET_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
+                if (TurnLimitBounds(i).Contains(point)) _pending.TurnLimit = ScoreRules.TurnLimits[i];
 
-        private static Rectangle GetTurnLimitButtonBounds(int index) =>
-            new(MAP_SIZE_X + index * (BUTTON_WIDTH + BUTTON_SPACING), EVENT_BUTTONS_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            for (int i = 0; i < _eventOptions.Length; i++)
+                if (EventBounds(i).Contains(point)) _pending.EventsEnabled = _eventOptions[i];
 
-        private static Rectangle GetRivalButtonBounds(int index) =>
-            new(RIVALS_X + index * (RIVAL_BUTTON_WIDTH + RIVAL_BUTTON_SPACING), EVENT_BUTTONS_Y, RIVAL_BUTTON_WIDTH, BUTTON_HEIGHT);
+            for (int i = 0; i < _difficultyOptions.Length; i++)
+                if (CardBounds(i).Contains(point)) _pending.Difficulty = _difficultyOptions[i];
 
-        private Rectangle GetDifficultyCardBounds(int index)
+            if (StartButtonBounds.Contains(point))
+                StartGame();
+        }
+
+        private static Rectangle ButtonAt(int x, int index, int y, int width = BUTTON_WIDTH, int spacing = BUTTON_SPACING) =>
+            new(x + index * (width + spacing), y, width, BUTTON_HEIGHT);
+
+        private static Rectangle MapSizeBounds(int index) => ButtonAt(LEFT_MARGIN, index, GALAXY_BUTTONS_Y);
+        private static Rectangle DensityBounds(int index) => ButtonAt(RIGHT_COLUMN_X, index, GALAXY_BUTTONS_Y);
+        private static Rectangle RivalBounds(int index) => ButtonAt(LEFT_MARGIN, index, GAME_BUTTONS_Y);
+        private static Rectangle TurnLimitBounds(int index) => ButtonAt(RIGHT_COLUMN_X, index, GAME_BUTTONS_Y);
+        private static Rectangle EventBounds(int index) =>
+            ButtonAt(EVENTS_X, index, GAME_BUTTONS_Y, EVENT_BUTTON_WIDTH, BUTTON_SPACING / 2);
+
+        private static Rectangle StartButtonBounds =>
+            new((Constants.SCREEN_WIDTH - START_BUTTON_WIDTH) / 2, START_BUTTON_Y, START_BUTTON_WIDTH, BUTTON_HEIGHT);
+
+        private Rectangle CardBounds(int index)
         {
             int count = _difficultyOptions.Length;
-            int cardWidth = (Constants.SCREEN_WIDTH - LEFT_MARGIN * 2 - DIFFICULTY_CARD_SPACING * (count - 1)) / count;
-            return new Rectangle(
-                LEFT_MARGIN + index * (cardWidth + DIFFICULTY_CARD_SPACING),
-                DIFFICULTY_CARDS_Y,
-                cardWidth,
-                DIFFICULTY_CARD_HEIGHT);
+            int width = (Constants.SCREEN_WIDTH - LEFT_MARGIN * 2 - BUTTON_SPACING * (count - 1)) / count;
+            return new Rectangle(LEFT_MARGIN + index * (width + BUTTON_SPACING), CARDS_Y, width, CARD_HEIGHT);
         }
 
         private void StartGame()
@@ -169,96 +126,91 @@ namespace BroadenHorizons.Screens
 
         public void Draw(GameTime gameTime)
         {
-            string title = "PREFERENCES";
             _game.GraphicsDevice.Clear(Constants.UI_BACKGROUND);
-            Vector2 titleSize = _game._bitmapFontBig.MeasureString(title);
-            _game._spriteBatch.DrawString(_game._bitmapFontBig, title, new Vector2((Constants.SCREEN_WIDTH - titleSize.X) / 2, 50), Constants.UI_TEXT);
+            DrawCentred(_game._bitmapFontBig, "NEW GAME", TITLE_Y, Constants.UI_TEXT);
 
-            string densityLabel = $"Planet Density ({_pending.PlanetsForDensity} planets)";
-            _game._spriteBatch.DrawString(_game._bitmapFont, densityLabel, new Vector2(LEFT_MARGIN, PLANET_LABEL_Y), Constants.UI_MUTED);
-
-            for (int i = 0; i < _densityOptions.Length; i++)
-            {
-                var rect = GetDensityButtonBounds(i);
-                DrawOption(rect, _densityOptions[i].ToString(), _pending.Density == _densityOptions[i]);
-            }
-
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Map Size", new Vector2(MAP_SIZE_X, PLANET_LABEL_Y), Constants.UI_MUTED);
+            DrawLabel("Map Size", LEFT_MARGIN, GALAXY_LABEL_Y);
             for (int i = 0; i < _mapSizeOptions.Length; i++)
-            {
-                bool selected = _pending.MapSize == _mapSizeOptions[i];
-                DrawOption(GetMapSizeButtonBounds(i), _mapSizeOptions[i].ToString(), selected);
-            }
+                DrawOption(MapSizeBounds(i), _mapSizeOptions[i].ToString(), _pending.MapSize == _mapSizeOptions[i]);
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Difficulty", new Vector2(LEFT_MARGIN, 280), Constants.UI_MUTED);
-            for (int i = 0; i < _difficultyOptions.Length; i++)
-            {
-                Difficulty difficulty = _difficultyOptions[i];
-                DifficultyProfile profile = Constants.DifficultyProfiles[difficulty];
-                Rectangle rect = GetDifficultyCardBounds(i);
-                bool selected = _pending.Difficulty == difficulty;
-                Color accent = Constants.DifficultyColors[difficulty];
-                Color cardTextColor = selected ? Constants.UI_TEXT : Constants.UI_TEXT_DIM;
-                // Each difficulty has its color; the chosen card is tinted with it
-                Color fill = Color.Lerp(Constants.UI_CARD, accent, selected ? 0.20f : 0.05f);
-                Color border = selected ? accent : Color.Lerp(Constants.UI_CARD, accent, 0.45f);
-                UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, rect, string.Empty, fill, _game._bitmapFont, outlineColor: border);
-                _game._spriteBatch.Draw(_game._pixel, new Rectangle(rect.X + 8, rect.Y + 2, rect.Width - 16, 6), accent);
+            DrawLabel($"Planet Density ({_pending.PlanetsForDensity} planets)", RIGHT_COLUMN_X, GALAXY_LABEL_Y);
+            for (int i = 0; i < _densityOptions.Length; i++)
+                DrawOption(DensityBounds(i), _densityOptions[i].ToString(), _pending.Density == _densityOptions[i]);
 
-                string difficultyTitle = difficulty.ToString().ToUpperInvariant();
-                Vector2 difficultyTitleSize = _game._bitmapFontBig.MeasureString(difficultyTitle);
-                _game._spriteBatch.DrawString(
-                    _game._bitmapFontBig,
-                    difficultyTitle,
-                    new Vector2(rect.X + (rect.Width - difficultyTitleSize.X) / 2, rect.Y),
-                    accent);
-
-                int leftColumnX = rect.X + 22;
-                int rightColumnX = rect.X + rect.Width / 2;
-                int resourcesY = rect.Y + 82;
-                string resourcesTitle = "Starting resources";
-                Vector2 resourcesTitleSize = _game._bitmapFont.MeasureString(resourcesTitle);
-                _game._spriteBatch.DrawString(
-                    _game._bitmapFont,
-                    resourcesTitle,
-                    new Vector2(rect.X + (rect.Width - resourcesTitleSize.X) / 2, rect.Y + 48),
-                    cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Food: {profile.InitialFood}", new Vector2(leftColumnX, resourcesY), cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Materials: {profile.InitialMaterials}", new Vector2(rightColumnX, resourcesY), cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Science: {profile.InitialScience}", new Vector2(leftColumnX, resourcesY + 30), cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Energy: {profile.InitialEnergy}", new Vector2(rightColumnX, resourcesY + 30), cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Population: {profile.InitialPopulation}", new Vector2(leftColumnX, resourcesY + 60), cardTextColor);
-                _game._spriteBatch.DrawString(_game._bitmapFont, $"Probes: {profile.InitialProbes}", new Vector2(rightColumnX, resourcesY + 60), cardTextColor);
-            }
-
-            string eventLabel = "Event System";
-            _game._spriteBatch.DrawString(_game._bitmapFont, eventLabel, new Vector2(LEFT_MARGIN, EVENT_LABEL_Y), Constants.UI_MUTED);
-            for (int i = 0; i < _eventOptions.Length; i++)
-            {
-                string label = _eventOptions[i] ? "On" : "Off";
-                var rect = GetEventButtonBounds(i);
-                bool selected = _pending.EventsEnabled == _eventOptions[i];
-                DrawOption(rect, label, selected);
-            }
-
-            string rivalsLabel = _pending.Rivals > 0 ? "Rivals (all start as Normal)" : "Rivals";
-            _game._spriteBatch.DrawString(_game._bitmapFont, rivalsLabel, new Vector2(RIVALS_X, EVENT_LABEL_Y), Constants.UI_MUTED);
+            DrawLabel("Opponents", LEFT_MARGIN, GAME_LABEL_Y);
             for (int i = 0; i <= Players.MaxRivals; i++)
-                DrawOption(GetRivalButtonBounds(i), i.ToString(), _pending.Rivals == i);
+                DrawOption(RivalBounds(i), i == 0 ? "Solo" : i == 1 ? "1 rival" : $"{i} rivals", _pending.Rivals == i);
 
-            _game._spriteBatch.DrawString(_game._bitmapFont, "Turn Limit", new Vector2(MAP_SIZE_X, EVENT_LABEL_Y), Constants.UI_MUTED);
+            DrawLabel("Turn Limit", RIGHT_COLUMN_X, GAME_LABEL_Y);
             for (int i = 0; i < ScoreRules.TurnLimits.Length; i++)
-                DrawOption(GetTurnLimitButtonBounds(i), ScoreRules.TurnLimits[i].ToString(), _pending.TurnLimit == ScoreRules.TurnLimits[i]);
+                DrawOption(TurnLimitBounds(i), ScoreRules.TurnLimits[i].ToString(), _pending.TurnLimit == ScoreRules.TurnLimits[i]);
 
-            string goal = _pending.Rivals > 0
-                ? $"Goal: have the highest score after {_pending.TurnLimit} turns"
-                : $"Goal: reach {ScoreRules.TargetScore(_pending.Difficulty, _pending.TurnLimit)} points in {_pending.TurnLimit} turns";
-            float goalWidth = _game._bitmapFont.MeasureString(goal).Width;
-            _game._spriteBatch.DrawString(_game._bitmapFont, goal, new Vector2((int)(Constants.SCREEN_WIDTH - goalWidth) / 2, 705), Constants.UI_TEXT);
+            DrawLabel("Events", EVENTS_X, GAME_LABEL_Y);
+            for (int i = 0; i < _eventOptions.Length; i++)
+                DrawOption(EventBounds(i), _eventOptions[i] ? "On" : "Off", _pending.EventsEnabled == _eventOptions[i]);
 
-            var startGameButton = StartButtonBounds;
-            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, startGameButton, "Start Game", Constants.UI_START_BUTTON,
-                _game._bitmapFont, outlineColor: Constants.UI_TEXT);
+            bool solo = _pending.Rivals == 0;
+            DrawLabel(solo ? "Difficulty: target score and starting resources" : "Difficulty: how well the rivals play",
+                LEFT_MARGIN, DIFFICULTY_LABEL_Y);
+            for (int i = 0; i < _difficultyOptions.Length; i++)
+                DrawDifficultyCard(_difficultyOptions[i], CardBounds(i), solo);
+
+            string goal = solo
+                ? $"Goal: reach {ScoreRules.TargetScore(_pending.Difficulty, _pending.TurnLimit)} points in {_pending.TurnLimit} turns"
+                : $"Goal: have the highest score after {_pending.TurnLimit} turns. Everyone starts with the same planet.";
+            DrawCentred(_game._bitmapFont, goal, GOAL_Y, Constants.UI_TEXT);
+
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, StartButtonBounds, "Start Game",
+                Constants.UI_START_BUTTON, _game._bitmapFont, outlineColor: Constants.UI_TEXT);
+        }
+
+        // What the card says depends on what difficulty changes: the world when alone, the rivals otherwise
+        private string[] CardLines(Difficulty difficulty, bool solo)
+        {
+            if (!solo)
+                return OpponentAI.Describe(difficulty);
+
+            DifficultyProfile profile = Constants.DifficultyProfiles[difficulty];
+            return
+            [
+                $"Target: {ScoreRules.TargetScore(difficulty, _pending.TurnLimit)} points",
+                $"Start: {profile.InitialFood} food, {profile.InitialMaterials} mat, {profile.InitialScience} sci, {profile.InitialEnergy} energy",
+                $"{profile.InitialPopulation} population, {profile.InitialProbes} probes"
+            ];
+        }
+
+        private void DrawDifficultyCard(Difficulty difficulty, Rectangle rect, bool solo)
+        {
+            bool selected = _pending.Difficulty == difficulty;
+            Color accent = Constants.DifficultyColors[difficulty];
+            // Each difficulty has its color; the chosen card is tinted with it
+            Color fill = Color.Lerp(Constants.UI_CARD, accent, selected ? 0.20f : 0.05f);
+            Color border = selected ? accent : Color.Lerp(Constants.UI_CARD, accent, 0.45f);
+            UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, rect, string.Empty, fill, _game._bitmapFont, outlineColor: border);
+            _game._spriteBatch.Draw(_game._pixel, new Rectangle(rect.X + 8, rect.Y + 2, rect.Width - 16, 6), accent);
+
+            string title = difficulty.ToString().ToUpperInvariant();
+            float titleWidth = _game._bitmapFontBig.MeasureString(title).Width;
+            _game._spriteBatch.DrawString(_game._bitmapFontBig, title,
+                new Vector2((int)(rect.X + (rect.Width - titleWidth) / 2), rect.Y + 16), accent);
+
+            string[] lines = CardLines(difficulty, solo);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                float width = _game._bitmapFont.MeasureString(lines[i]).Width;
+                _game._spriteBatch.DrawString(_game._bitmapFont, lines[i],
+                    new Vector2((int)(rect.X + (rect.Width - width) / 2), rect.Y + CARD_LINE_Y + i * CARD_LINE_HEIGHT),
+                    selected ? Constants.UI_TEXT : Constants.UI_TEXT_DIM);
+            }
+        }
+
+        private void DrawLabel(string text, int x, int y) =>
+            _game._spriteBatch.DrawString(_game._bitmapFont, text, new Vector2(x, y), Constants.UI_MUTED);
+
+        private void DrawCentred(BitmapFont font, string text, int y, Color color)
+        {
+            float width = font.MeasureString(text).Width;
+            _game._spriteBatch.DrawString(font, text, new Vector2((int)(Constants.SCREEN_WIDTH - width) / 2, y), color);
         }
     }
 }

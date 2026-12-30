@@ -207,6 +207,9 @@ namespace BroadenHorizons.Screens
 
             DrawTerritories();
             DrawShipRoutes();
+            if (_game.RevealRivals)
+                _game._spriteBatch.DrawString(_game._bitmapFont, "DEBUG: rivals revealed (F9 to hide)",
+                    new Vector2(20, Constants.SCREEN_HEIGHT - 40), Color.Yellow);
 
             for (int i = 0; i < _game.Planets.Length; i++)
             {
