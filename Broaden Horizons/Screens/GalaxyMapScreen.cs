@@ -266,10 +266,18 @@ namespace BroadenHorizons.Screens
             for (int i = 0; i < owners.Length; i++)
                 owners[i] = _game.KnownOwner(_game.Planets[i]);
 
-            Texture2D texture = _game._territory.GetTexture(_game.GraphicsDevice, _game.Planets, owners,
-                _game.Settings.MapWidth, _game.Settings.MapHeight);
-            _game._spriteBatch.Draw(texture, WorldToScreen(Vector2.Zero), null, Color.White, 0f, Vector2.Zero,
-                TerritoryMap.CellSize * _game.GalaxyZoom, SpriteEffects.None, 0f);
+            _game._spriteBatch.End();
+            _game._territory.Draw(
+                _game.GraphicsDevice,
+                _game.Planets,
+                owners,
+                _game.Settings.MapWidth,
+                _game.Settings.MapHeight,
+                _game.ScrollOffset,
+                _game.GalaxyZoom,
+                Constants.SCREEN_WIDTH,
+                Constants.SCREEN_HEIGHT);
+            _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
         }
 
         private void DrawShipRoutes()
