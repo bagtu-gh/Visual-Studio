@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Microsoft.Xna.Framework;
 
 namespace BroadenHorizons
 {
@@ -52,6 +53,8 @@ namespace BroadenHorizons
         private void PlaceRivals()
         {
             var homes = new List<int> { 0 };
+            if (Rivals.Count > 0)
+                DrawStyles();
             foreach (Empire rival in Rivals)
             {
                 int best = Enumerable.Range(0, Planets.Length)
@@ -65,6 +68,20 @@ namespace BroadenHorizons
                 rival.Units.StartingUnits(best);
                 rival.Ships.StartingShips(best, Settings.StartingProbes);
             }
+        }
+
+        // Each rival gets a different style, drawn at random
+        private void DrawStyles()
+        {
+            var styles = Enum.GetValues<RivalStyle>().OrderBy(_ => Rand.Next()).ToList();
+            foreach (Empire rival in Rivals)
+                SetStyle(rival, styles[rival.Id - 1]);
+        }
+
+        private static void SetStyle(Empire rival, RivalStyle style)
+        {
+            rival.State.Style = style;
+            Players.SetRivalName(rival.Id, style);
         }
 
         private static long SquaredDistance(Planet a, Planet b)
@@ -116,6 +133,28 @@ namespace BroadenHorizons
                             (reports[rival.Id].Count > 0 ? string.Join("\n", reports[rival.Id]) : "Nothing to report"));
 #endif
         }
+
+#if DEBUG
+        /// <summary>
+        /// Developer tool to compare balance: the rival AI also plays the human empire for a number of turns,
+        /// then the score chart opens.
+        /// </summary>
+        internal void AutoPlay(int turns, GameTime gameTime)
+        {
+            var player = new OpponentAI(() => Session);
+            for (int i = 0; i < turns; i++)
+            {
+                if (!Planets.Any(p => p.OwnerId == Planet.HumanEmpire && p.Population > 0)) break;
+
+                bool running = State.Result == GameResult.None;
+                player.PlanTurn();
+                _endTurnManager.EndTurn(gameTime);
+                _messageManager.Dismiss(); // the turn summary
+                if (running && State.Result != GameResult.None) break;
+            }
+            CurrentState = GameState.Scores;
+        }
+#endif
 
         private List<string> PlayRival(Empire rival)
         {

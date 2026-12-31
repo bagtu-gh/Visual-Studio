@@ -15,7 +15,14 @@ namespace BroadenHorizons
             ("Rival 3", new Color(230, 100, 230)),
         ];
 
-        public static string Name(int empireId) => All[empireId].Name;
+        // Rivals are called after their style, which is drawn when a game starts
+        private static readonly string[] RivalNames = new string[MaxRivals + 1];
+
+        public static void SetRivalName(int empireId, RivalStyle style) => RivalNames[empireId] = style.ToString();
+
+        public static string Name(int empireId) => empireId > 0 && RivalNames[empireId] != null
+            ? RivalNames[empireId]
+            : All[empireId].Name;
         public static Color Color(int empireId) => All[empireId].Color;
     }
 }

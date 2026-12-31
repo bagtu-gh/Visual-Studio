@@ -68,6 +68,14 @@ namespace BroadenHorizons.Screens
             UpdateZoom(mouse);
 #if DEBUG
             if (keyboard.IsKeyDown(Keys.F9) && !_game.WasKeyDown(Keys.F9)) _game.RevealRivals = !_game.RevealRivals;
+            if (keyboard.IsKeyDown(Keys.F10) && !_game.WasKeyDown(Keys.F10))
+            {
+                _game._messageManager.Show("Let the AI play your empire for 50 turns?", MessageType.Confirm, result =>
+                {
+                    if (result) _game.AutoPlay(50, gameTime);
+                }, "DEBUG: AUTO PLAY", true);
+                return;
+            }
 #endif
 
             // Keyboard panning covers the same screen distance at any zoom level

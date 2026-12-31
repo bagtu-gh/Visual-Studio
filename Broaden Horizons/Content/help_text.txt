@@ -46,7 +46,9 @@ New game settings
 - Difficulty against rivals sets how well they play. Everyone, you included, starts as in Normal.
   * Easy:   rivals give orders every 3 turns, without specialists or megaprojects.
   * Normal: every 2 turns, with specialists and megaprojects.
-  * Hard:   every turn, with specialists, megaprojects and up to 3 colony ships at once.
+  * Hard:   every turn, with specialists, megaprojects and up to 3 colony ships at once and 3 builders per planet; they also research faster paths.
+- Each rival is named after its style, drawn at random for every game: Nomads (expansion), Savants (research),
+  Masons (building), Settlers (food and population) and Titans (megaprojects).
 - Events are enabled by default and can be turned off.
 - Turn limit: 100, 150 (default) or 200.
 - These options only take effect when you press Start Game; leaving the screen with Escape changes nothing.

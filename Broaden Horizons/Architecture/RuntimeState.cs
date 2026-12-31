@@ -15,6 +15,8 @@ namespace BroadenHorizons
         public MatchClock Clock { get; }
         /// <summary>Starting planet of the empire.</summary>
         public int HomePlanet { get; set; }
+        /// <summary>Priorities of a rival empire; not used for the human player.</summary>
+        public RivalStyle Style { get; set; }
         public int Turn { get => Clock.Turn; set => Clock.Turn = value; }
         public int NextId { get => Clock.NextId; set => Clock.NextId = value; }
         public GameResult Result { get; set; }

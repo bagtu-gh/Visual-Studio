@@ -14,16 +14,21 @@ namespace BroadenHorizons
             int MaxProbes,
             int MaxColonyShips,      // colony ships it can have at once
             bool Specialists,
-            bool Megaprojects);
+            bool Megaprojects,
+            int ExplorersPerPlanet,
+            int BuildersPerPlanet);
 
         private static Skill SkillFor(Difficulty difficulty) => difficulty switch
         {
-            Difficulty.Easy => new Skill(3, 1, 1, false, false),
-            Difficulty.Hard => new Skill(1, 5, 3, true, true),
-            _ => new Skill(2, 2, 1, true, true)
+            Difficulty.Easy => new Skill(3, 1, 1, false, false, 1, 1),
+            Difficulty.Hard => new Skill(1, 5, 3, true, true, 3, 3),
+            _ => new Skill(2, 2, 1, true, true, 1, 1)
         };
 
         private Skill Level => SkillFor(Game.Settings.Difficulty);
+        // The human empire only has an AI in the debug auto play, where it plays without a style
+        private RivalProfile Style => Me == Planet.HumanEmpire ? Balanced : RivalStyles.Profile(Game.State.Style);
+        private static readonly RivalProfile Balanced = new("balanced", []);
 
         /// <summary>What rivals do at a difficulty, for the preferences screen.</summary>
         public static string[] Describe(Difficulty difficulty)
@@ -34,14 +39,16 @@ namespace BroadenHorizons
                 skill.TurnsPerPlan == 1 ? "Give orders every turn" : $"Give orders every {skill.TurnsPerPlan} turns",
                 skill.MaxColonyShips == 1 ? "One colony ship at a time" : $"Up to {skill.MaxColonyShips} colony ships at once",
                 skill.Specialists ? "Use specialists" : "No specialists",
-                skill.Megaprojects ? "Build megaprojects" : "No megaprojects"
+                skill.Megaprojects ? "Build megaprojects" : "No megaprojects",
+                skill.BuildersPerPlanet == 1 ? "One builder per planet" : $"Up to {skill.BuildersPerPlanet} builders per planet"
             ];
         }
 
-        private const int FoodSurplusWanted = 4;
         private const int EnergyReserve = 20;
         // Expansion first, then production, then whatever is cheapest
         private static readonly int[] ResearchOrder = [0, 3, 13, 9, 1, 2, 4, 17, 5, 18, 14, 8, 19, 6, 15, 22, 16, 23];
+        // Research methods first: more science early means reaching colonization sooner
+        private static readonly int[] HardResearchOrder = [0, 2, 3, 9, 13, 1, 4, 17, 5, 18, 14, 8, 19, 6, 15, 22, 16, 23];
 
         private readonly Func<GameSession> _sessionProvider;
         private readonly PlanetActions _actions;
@@ -86,9 +93,13 @@ namespace BroadenHorizons
         {
             if (Game.Services.Technology.CurrentResearch != -1) return;
 
+            // The style's technologies come first; hard rivals still open with research methods
+            bool hard = Game.Settings.Difficulty == Difficulty.Hard;
+            int[] order = [.. (hard ? new[] { 0, 2 } : []).Concat(Style.Research)
+                .Concat(hard ? HardResearchOrder : ResearchOrder).Distinct()];
             Tech chosen = Game.World.Technologies
                 .Where(t => t.CanResearchTech(Game.World.Technologies, Game.Services.Technology.GlobalScience))
-                .OrderBy(t => Array.IndexOf(ResearchOrder, t.ID) is var rank && rank >= 0 ? rank : ResearchOrder.Length)
+                .OrderBy(t => Array.IndexOf(order, t.ID) is var rank && rank >= 0 ? rank : order.Length)
                 .ThenBy(t => t.Cost)
                 .FirstOrDefault();
 
@@ -108,7 +119,8 @@ namespace BroadenHorizons
             {
                 Megaproject project = MegaprojectRules.All[i];
                 if (Game.State.ProjectDone[i] || !MegaprojectManager.IsUnlocked(Game.World.Technologies, i)) continue;
-                if (owned.Sum(p => p.Food) < project.Food / 2 || owned.Sum(p => p.Mat) < project.Materials / 2) return;
+                if (owned.Sum(p => p.Food) < project.Food * Style.ProjectStartShare ||
+                    owned.Sum(p => p.Mat) < project.Materials * Style.ProjectStartShare) return;
 
                 Game.State.ActiveProject = i;
                 _log.Add($"Started the megaproject {project.Name}");
@@ -128,7 +140,7 @@ namespace BroadenHorizons
         private void PopulateRegions(int planetIndex)
         {
             Planet planet = Game.World.Planets[planetIndex];
-            bool foodNeeded = Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < FoodSurplusWanted;
+            bool foodNeeded = Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < Style.FoodSurplusWanted;
 
             var candidates = Enumerable.Range(0, Constants.MAX_PLANET_DIMENS + 1)
                 .Where(r => planet.Habitat[r] >= 0 && !planet.HabitatPopulated[r])
@@ -155,9 +167,10 @@ namespace BroadenHorizons
             while (_actions.CanAddSpecialist(planetIndex).Success)
             {
                 ResourceType wanted =
-                    Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < FoodSurplusWanted ? ResourceType.Food
+                    Game.Services.Production.CalculateProduction(planetIndex, ResourceType.Food) < Style.FoodSurplusWanted ? ResourceType.Food
                     : planet.Energy < EnergyReserve ? ResourceType.Energy
-                    : planet.Specialists[(int)ResourceType.Materials] <= planet.Specialists[(int)ResourceType.Science] ? ResourceType.Materials
+                    : planet.Specialists[(int)ResourceType.Materials] * Style.ScienceSpecialists <=
+                      planet.Specialists[(int)ResourceType.Science] * Style.MaterialsSpecialists ? ResourceType.Materials
                     : ResourceType.Science;
                 _actions.AddSpecialist(planetIndex, wanted);
             }
@@ -173,22 +186,27 @@ namespace BroadenHorizons
             var ships = Game.Services.Ships.Ships;
 
             int colonyShips = ships.Count(s => s.TypeIndex == ShipTypeEnum.ColonyShip);
-            if (colonyShips < Level.MaxColonyShips && colonyShips < Game.World.Planets.Count(IsColonyTarget) &&
+            if (colonyShips < Level.MaxColonyShips + Style.ExtraColonyShips && colonyShips < Game.World.Planets.Count(IsColonyTarget) &&
                 TryRecruitShip(planetIndex, ShipTypeEnum.ColonyShip))
                 return;
 
             if (Game.World.Planets.Any(p => p.StatusFor(Me) == PlanetStatus.Unexplored) &&
-                ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe) < Level.MaxProbes &&
+                ships.Count(s => s.TypeIndex == ShipTypeEnum.Probe) < Level.MaxProbes + Style.ExtraProbes &&
                 TryRecruitShip(planetIndex, ShipTypeEnum.Probe))
                 return;
 
             var units = Game.Services.Units.GetUnitsOnPlanet(planetIndex);
 
-            if (HasUnexploredRegions(planet) && units.All(u => u.Type != UnitTypeEnum.Explorers) &&
+            // The first explorer and builder are always worth it; more only while there is work for them
+            int explorers = units.Count(u => u.Type == UnitTypeEnum.Explorers);
+            if (HasUnexploredRegions(planet) && explorers < Level.ExplorersPerPlanet + Style.ExtraExplorers &&
+                (explorers == 0 || planet.Habitat.Count(h => h < 0 && h != Constants.NON_EXISTING_HABTITAT) > 4 * explorers) &&
                 TryRecruitUnit(planetIndex, UnitTypeEnum.Explorers))
                 return;
 
-            if (units.All(u => u.Type != UnitTypeEnum.Builders) && TryRecruitUnit(planetIndex, UnitTypeEnum.Builders))
+            int builders = units.Count(u => u.Type == UnitTypeEnum.Builders);
+            if (builders < Level.BuildersPerPlanet + Style.ExtraBuilders && (builders == 0 || RegionsToImprove(planetIndex) > 3 * builders) &&
+                TryRecruitUnit(planetIndex, UnitTypeEnum.Builders))
                 return;
 
             // A worker for an improvement that nobody in the planet can staff
@@ -202,6 +220,13 @@ namespace BroadenHorizons
                 if (available < group.Count() && TryRecruitUnit(planetIndex, group.Key))
                     return;
             }
+        }
+
+        private int RegionsToImprove(int planetIndex)
+        {
+            Planet planet = Game.World.Planets[planetIndex];
+            return Enumerable.Range(0, planet.Habitat.Count).Count(r => planet.Habitat[r] >= 0 && planet.HabitatPopulated[r] &&
+                planet.Improvements[r] < 0 && !IsBeingBuilt(planetIndex, r) && BestImprovement(planetIndex, r) >= 0);
         }
 
         private bool TryRecruitShip(int planetIndex, ShipTypeEnum type)

@@ -11,6 +11,7 @@ namespace BroadenHorizons.Screens
         private const int HeaderY = 100;
         private const int FirstRowY = 140;
         private const int RowHeight = 34;
+        private const int StylesY = 296;
         private const int ChartLeft = 130;
         private const int ChartTop = 330;
         private const int ChartWidth = 1400;
@@ -57,6 +58,7 @@ namespace BroadenHorizons.Screens
 
             DrawTitle();
             DrawRanking();
+            DrawStyles();
             DrawChart();
 
             UIHelpers.DrawRoundedButton(_game._spriteBatch, _game._pixel, BackButton, "Back", Constants.UI_START_BUTTON,
@@ -113,6 +115,13 @@ namespace BroadenHorizons.Screens
                 y += RowHeight;
                 position++;
             }
+        }
+
+        private void DrawStyles()
+        {
+            string text = string.Join("     ", _game.Rivals.Select(rival =>
+                $"{Players.Name(rival.Id)}: {RivalStyles.Profile(rival.State.Style).Description}"));
+            ListUI.DrawText(_game, _game._bitmapFontTooltip, text, Columns[0].X, StylesY, ListUI.Muted);
         }
 
         private void DrawChart()

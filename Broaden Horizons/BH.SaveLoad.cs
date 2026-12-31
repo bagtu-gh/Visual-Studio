@@ -75,12 +75,13 @@ namespace BroadenHorizons
             public int CurrentResearch { get; set; }
             public bool[] RecruitedThisTurn { get; set; }
             public int HomePlanet { get; set; }
+            public RivalStyle Style { get; set; }
             public int ActiveProject { get; set; } = -1;
             public int[][] ProjectPaid { get; set; }
             public bool[] ProjectDone { get; set; }
         }
 
-        internal const int CurrentSaveVersion = 8;
+        internal const int CurrentSaveVersion = 9;
 
         // -----------------------------
         // JSON Options
@@ -333,7 +334,7 @@ namespace BroadenHorizons
 
             if (state.Rivals == null || state.Rivals.Count > Players.MaxRivals ||
                 state.Rivals.Any(r => r?.Techs?.Count != GameData.Technologies.Count ||
-                    r.HomePlanet < 0 || r.HomePlanet >= savedPlanetCount ||
+                    r.HomePlanet < 0 || r.HomePlanet >= savedPlanetCount || !Enum.IsDefined(r.Style) ||
                     r.Units.Any(u => u.Planet < 0 || u.Planet >= savedPlanetCount) ||
                     r.Ships.Any(s => s.AssignedPlanet < 0 || s.AssignedPlanet >= savedPlanetCount || s.TargetPlanet >= savedPlanetCount)))
                 throw new InvalidDataException("The save contains invalid rival data.");
@@ -442,6 +443,7 @@ namespace BroadenHorizons
             CurrentResearch = empire.Technology.CurrentResearch,
             RecruitedThisTurn = empire.State.RecruitedThisTurn,
             HomePlanet = empire.State.HomePlanet,
+            Style = empire.State.Style,
             ActiveProject = empire.State.ActiveProject,
             ProjectPaid = empire.State.ProjectPaid,
             ProjectDone = empire.State.ProjectDone,
@@ -459,6 +461,7 @@ namespace BroadenHorizons
             data.RecruitedThisTurn?.AsSpan(0, Math.Min(data.RecruitedThisTurn.Length, empire.State.RecruitedThisTurn.Length))
                 .CopyTo(empire.State.RecruitedThisTurn);
             empire.State.HomePlanet = data.HomePlanet;
+            SetStyle(empire, data.Style);
             empire.State.SetProjects(data.ActiveProject, data.ProjectPaid, data.ProjectDone);
         }
 
