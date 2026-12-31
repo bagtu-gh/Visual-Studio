@@ -393,6 +393,9 @@ namespace BroadenHorizons.Screens
                 }
             }
 
+            if (selectedUnit?.Type == UnitTypeEnum.Builders)
+                DrawBuildableRegions(planet, selectedUnit);
+
             if (selectedUnit?.Status == UnitStatus.InImprovement &&
                 planet.OccupiedByUnit[selectedUnit.Region] == selectedUnit.ID)
             {
@@ -434,6 +437,25 @@ namespace BroadenHorizons.Screens
             return _game._planetActions.GetOrderFor(unit, region) == UnitOrder.Occupy
                 ? Constants.REGION_HIGHLIGHT_ACTION
                 : null;
+        }
+
+        // With a builder selected, every region still waiting for an improvement gets an inner outline, so the
+        // colour of a possible destination stays visible around it
+        private void DrawBuildableRegions(Planet planet, Unit builder)
+        {
+            for (int region = 0; region <= Constants.MAX_PLANET_DIMENS; region++)
+            {
+                if (planet.Habitat[region] < 0 || planet.Improvements[region] >= 0 || region == _interaction.SelectedRegion)
+                    continue;
+
+                bool underConstruction = _game.TurnActions.Any(action => action.ActionType == ActionType.Building &&
+                    action.PlanetCode == builder.Planet && action.TargetReg == region);
+                if (underConstruction || _game._planetActions.GetBuildableImprovements(builder.Planet, region).Count == 0)
+                    continue;
+
+                UIHelpers.DrawHex(_game._spriteBatch, _game._pixel, RegionCenter(region),
+                    Constants.HEX_SIZE / 2f - 7f, Constants.REGION_HIGHLIGHT_BUILDABLE);
+            }
         }
 
         private Vector2 RegionCenter(int region) => new(_game.RegionDatas[region].XC, _game.RegionDatas[region].YC);

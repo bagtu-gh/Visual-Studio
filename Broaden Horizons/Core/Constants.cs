@@ -54,6 +54,11 @@ namespace BroadenHorizons
         public const int HEX_NEIGHBOR_COUNT = 6;
         public const int NON_EXISTING_HABTITAT = -99;
         public const float PLANET_GALAXY_SCALE = 75f;
+        // Ships on the galaxy map: a picture inside a bright rim, so that it stands out against space
+        public const float SHIP_ICON_SIZE = 40f;          // at zoom 1
+        public const float SHIP_ICON_MIN_SIZE = 28f;      // however far the map is zoomed out
+        public const int SHIP_ICON_RIM = 3;
+        public static readonly Color SHIP_ICON_BACKGROUND = new(25, 35, 65);
         public const int SHIP_ROUTE_DOT_SIZE = 2;
         public const float SHIP_ROUTE_DOT_SPACING = 20f;
         public const float SHIP_ROUTE_ARROW_SPACING = 400f;
@@ -70,6 +75,7 @@ namespace BroadenHorizons
         public static readonly Color REGION_HIGHLIGHT_MOVE = Color.CornflowerBlue;
         public static readonly Color REGION_HIGHLIGHT_ACTION = Color.LimeGreen;
         public static readonly Color REGION_HIGHLIGHT_LEAVE_IMPROVEMENT = Color.Red;
+        public static readonly Color REGION_HIGHLIGHT_BUILDABLE = new(210, 90, 255); // regions a builder can still improve
         public static readonly Color REGION_HIGHLIGHT_SELECTED = new(255, 215, 0);
 
         // Layout inside a region hexagon: icon sizes, and vertical offsets from its centre.

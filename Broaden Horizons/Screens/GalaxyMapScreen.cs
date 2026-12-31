@@ -250,13 +250,7 @@ namespace BroadenHorizons.Screens
                     owner == Planet.NoOwner ? Color.White : Players.Color(owner));
             }
 
-            foreach (var ship in _game._shipManager.GetShipsInTransit())
-            {
-                var tex = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
-                Vector2 adjustedPosition = WorldToScreen(ship.CurrentPosition);
-                _game._spriteBatch.Draw(tex, adjustedPosition, null, Color.White, 0f,
-                    new Vector2(tex.Width / 2f, tex.Height / 2f), 0.05f * zoom, SpriteEffects.None, 0f);
-            }
+            DrawShips(zoom);
 
             _game._topBar.DrawTopBar(_game._spriteBatch, TopBarRenderer.TopBarMode.Global, _game.State.Turn, _game._techManager.GlobalScience, _game.Planets, _game._productionManager.CalculateProduction);
 
@@ -288,24 +282,101 @@ namespace BroadenHorizons.Screens
             _game._spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, UIHelpers.IconSamplerState);
         }
 
-        private void DrawShipRoutes()
+        private void DrawShips(float zoom)
         {
             foreach (var ship in _game._shipManager.GetShipsInTransit())
-            {
-                if (ship.AssignedPlanet < 0 || ship.AssignedPlanet >= _game.Planets.Length ||
-                    ship.TargetPlanet < 0 || ship.TargetPlanet >= _game.Planets.Length)
-                    continue;
+                DrawShip(ship, Color.White, zoom);
 
-                Planet origin = _game.Planets[ship.AssignedPlanet];
-                Planet target = _game.Planets[ship.TargetPlanet];
-                DrawDottedLine(
-                    WorldToScreen(ship.RouteStart ?? new Vector2(origin.XPos, origin.YPos)),
-                    WorldToScreen(new Vector2(target.XPos, target.YPos)),
-                    _game.GalaxyZoom);
+            // Rival ships are only seen while they are over the player's territory
+            foreach (Empire rival in _game.Rivals)
+            {
+                foreach (var ship in rival.Ships.GetShipsInTransit())
+                {
+                    if (InOwnTerritory(ship.CurrentPosition))
+                        DrawShip(ship, Players.Color(rival.Id), zoom);
+                }
             }
         }
 
-        private void DrawDottedLine(Vector2 start, Vector2 end, float zoom)
+        private void DrawShip(Ship ship, Color rim, float zoom)
+        {
+            var texture = _game.Textures[GameData.ShipTypesByType[ship.TypeIndex].TextureId];
+            Vector2 centre = WorldToScreen(ship.CurrentPosition);
+            float size = Math.Max(Constants.SHIP_ICON_MIN_SIZE, Constants.SHIP_ICON_SIZE * zoom);
+
+            DrawDisc(centre, size + Constants.SHIP_ICON_RIM * 2, rim);
+            DrawDisc(centre, size, Constants.SHIP_ICON_BACKGROUND);
+            // Scaled from its own width: the ship pictures do not share one resolution
+            _game._spriteBatch.Draw(texture, centre, null, Color.White, 0f,
+                new Vector2(texture.Width / 2f, texture.Height / 2f), size / texture.Width, SpriteEffects.None, 0f);
+        }
+
+        private Texture2D _disc;
+
+        private void DrawDisc(Vector2 centre, float diameter, Color color)
+        {
+            _disc ??= CreateDisc(128);
+            _game._spriteBatch.Draw(_disc, centre, null, color, 0f, new Vector2(_disc.Width / 2f),
+                diameter / _disc.Width, SpriteEffects.None, 0f);
+        }
+
+        // White circle with a soft edge, tinted when drawn
+        private Texture2D CreateDisc(int size)
+        {
+            var pixels = new Color[size * size];
+            float radius = size / 2f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float distance = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(radius));
+                    int alpha = (int)(MathHelper.Clamp(radius - distance, 0f, 1f) * 255);
+                    pixels[y * size + x] = new Color(alpha, alpha, alpha, alpha);
+                }
+            }
+
+            var disc = new Texture2D(_game.GraphicsDevice, size, size);
+            disc.SetData(pixels);
+            return disc;
+        }
+
+        // Territory is made of the points closer to one of the player's planets than to any other planet
+        private bool InOwnTerritory(Vector2 worldPosition)
+        {
+            Planet nearest = _game.Planets.MinBy(p => Vector2.DistanceSquared(new Vector2(p.XPos, p.YPos), worldPosition));
+            return nearest.OwnerId == Planet.HumanEmpire;
+        }
+
+        private void DrawShipRoutes()
+        {
+            foreach (var ship in _game._shipManager.GetShipsInTransit())
+                DrawRoute(ship, Constants.SHIP_ROUTE_COLOR, onlyInOwnTerritory: false);
+
+            // Only the stretch inside the player's territory: the rest would give away where a rival lives
+            foreach (Empire rival in _game.Rivals)
+            {
+                foreach (var ship in rival.Ships.GetShipsInTransit())
+                    DrawRoute(ship, Players.Color(rival.Id), onlyInOwnTerritory: true);
+            }
+        }
+
+        private void DrawRoute(Ship ship, Color color, bool onlyInOwnTerritory)
+        {
+            if (ship.AssignedPlanet < 0 || ship.AssignedPlanet >= _game.Planets.Length ||
+                ship.TargetPlanet < 0 || ship.TargetPlanet >= _game.Planets.Length)
+                return;
+
+            Planet origin = _game.Planets[ship.AssignedPlanet];
+            Planet target = _game.Planets[ship.TargetPlanet];
+            Vector2 worldStart = ship.RouteStart ?? new Vector2(origin.XPos, origin.YPos);
+            Vector2 worldEnd = new(target.XPos, target.YPos);
+
+            DrawDottedLine(WorldToScreen(worldStart), WorldToScreen(worldEnd), _game.GalaxyZoom, color,
+                fraction => !onlyInOwnTerritory || InOwnTerritory(Vector2.Lerp(worldStart, worldEnd, fraction)));
+        }
+
+        // visible takes how far along the line a point is, from 0 to 1
+        private void DrawDottedLine(Vector2 start, Vector2 end, float zoom, Color color, Func<float, bool> visible)
         {
             Vector2 delta = end - start;
             float length = delta.Length();
@@ -315,25 +386,28 @@ namespace BroadenHorizons.Screens
             int dotSize = Constants.SHIP_ROUTE_DOT_SIZE;
             for (float distance = 0f; distance <= length; distance += Constants.SHIP_ROUTE_DOT_SPACING)
             {
+                if (!visible(distance / length)) continue;
+
                 Vector2 position = start + direction * distance;
                 var dot = new Rectangle(
                     (int)(position.X - dotSize / 2f),
                     (int)(position.Y - dotSize / 2f),
                     dotSize,
                     dotSize);
-                _game._spriteBatch.Draw(_game._pixel, dot, Constants.SHIP_ROUTE_COLOR);
+                _game._spriteBatch.Draw(_game._pixel, dot, color);
             }
 
             float arrowSpacing = Constants.SHIP_ROUTE_ARROW_SPACING * zoom;
             int arrowCount = Math.Max(1, (int)Math.Ceiling(length / arrowSpacing) - 1);
             for (int i = 1; i <= arrowCount; i++)
             {
-                Vector2 arrowPosition = start + direction * (length * i / (arrowCount + 1));
-                DrawRouteArrow(arrowPosition, direction);
+                float fraction = i / (float)(arrowCount + 1);
+                if (visible(fraction))
+                    DrawRouteArrow(start + direction * (length * fraction), direction, color);
             }
         }
 
-        private void DrawRouteArrow(Vector2 tip, Vector2 direction)
+        private void DrawRouteArrow(Vector2 tip, Vector2 direction, Color color)
         {
             Vector2 perpendicular = new(-direction.Y, direction.X);
             float backLength = Constants.SHIP_ROUTE_ARROW_SIZE * 0.7f;
@@ -343,13 +417,13 @@ namespace BroadenHorizons.Screens
                 _game._pixel,
                 tip,
                 tip + back + perpendicular * halfWidth,
-                Constants.SHIP_ROUTE_COLOR,
+                color,
                 Constants.SHIP_ROUTE_ARROW_THICKNESS);
             _game._spriteBatch.DrawLine(
                 _game._pixel,
                 tip,
                 tip + back - perpendicular * halfWidth,
-                Constants.SHIP_ROUTE_COLOR,
+                color,
                 Constants.SHIP_ROUTE_ARROW_THICKNESS);
         }
     }
