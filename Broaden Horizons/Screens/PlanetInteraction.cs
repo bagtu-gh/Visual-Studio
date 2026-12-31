@@ -321,14 +321,22 @@ namespace BroadenHorizons.Screens
 
         private void MoveFlow(Unit unit, int region)
         {
-            _game._messageManager.Show($"Move to region {region}?", MessageType.Confirm, result =>
+            Planet planet = _game.Planets[_game.CurrentPlanet];
+            bool leavesImprovement = unit.Status == UnitStatus.InImprovement &&
+                unit.Region >= 0 && unit.Region < planet.Improvements.Count &&
+                planet.Improvements[unit.Region] >= 0;
+            string message = leavesImprovement
+                ? $"Move {unit.Name} to region {region} will make it\nleave the improvement {_game.PlanetImprovements[planet.Improvements[unit.Region]].Name}. Are you sure?"
+                : $"Move to region {region}?";
+
+            _game._messageManager.Show(message, MessageType.Confirm, result =>
             {
                 if (result)
                 {
                     Actions.MoveUnit(unit, region);
                     ClearUnitSelection();
                 }
-            }, "CONFIRMATION");
+            }, leavesImprovement ? "WARNING" : "CONFIRMATION", leavesImprovement);
             _game.requireMouseRelease = true;
         }
 
